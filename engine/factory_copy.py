@@ -19,6 +19,12 @@ import re
 from dataclasses import dataclass
 
 FACTORY, INTERNAL = "factory", "internal"
+# Tiers (docs/QUOTE_PACK_SPEC.md §1): a page is tagged with the LOWEST tier allowed to see it, quote ⊂ award ⊂ internal.
+# A legacy FACTORY tag reads as AWARD (no behaviour change until a project opts into the quote tier). QUOTE_ONLY = a
+# page drawn only for the quote copy (the placeholder flats, the quote sheet): the award copy carries the full version.
+QUOTE, AWARD, QUOTE_ONLY = "quote", "award", "quote_only"
+AUDIENCES = (FACTORY, INTERNAL, QUOTE, AWARD, QUOTE_ONLY)
+TIER_RANK = {QUOTE: 0, AWARD: 1, INTERNAL: 2}
 
 
 @dataclass(frozen=True)
@@ -26,17 +32,20 @@ class Kind:
     key: str
     need: str          # what the factory gets from this page
     required: str      # "always" | "decorated" (only when the garment carries embroidery / print) | "optional"
+                       # | "quote" (required in the quote tier only; see tier_gate)
 
 
 # Order = order in the factory summary. A page kind that is not here is internal-only.
 KINDS = [
     Kind("cover", "style, colourway, size range, order quantity, contents", "always"),
+    Kind("quote_sheet", "ladder, qty per colourway + size ratio, blanks for every price the factory names", "quote"),
     Kind("flats", "front + back flats with callouts", "always"),
     Kind("measurements", "measurement chart per size + how to measure", "always"),
     Kind("pattern", "pattern / cut list (or which existing pattern to use)", "optional"),
     Kind("bom", "fabric, trims, hardware, thread colours", "always"),
     Kind("construction", "seams, stitching, assembly order, wash", "always"),
     Kind("labels_packing", "labels, trims placement, packing", "always"),
+    Kind("decoration_spec", "per element: method, box size, placement, stitch count (nearest 500), colours", "quote"),
     Kind("artwork_placement", "where every embroidery / print element sits on the garment", "decorated"),
     Kind("artwork_summary", "stitch / print files + thread chart", "decorated"),
     Kind("artwork_element", "each element at a stated scale with size, stops and threads", "decorated"),
@@ -52,8 +61,77 @@ class Page:
     id: str
     kind: str
     title: str
-    audience: str      # FACTORY | INTERNAL
-    svg: str = ""
+    audience: str      # FACTORY | INTERNAL | QUOTE | AWARD | QUOTE_ONLY
+    svg: object = ""   # SVG text, or a callable(ctx) -> SVG text for pages that carry a per-copy variation
+
+
+def page_tier(audience):
+    """the lowest tier a page is visible to (FACTORY = AWARD, legacy)"""
+    return AWARD if audience == FACTORY else audience
+
+
+def tier_pages(pages, tier):
+    """the pages a tier's copy carries, in KINDS order. QUOTE_ONLY pages are in the quote copy only; INTERNAL = every
+    page except QUOTE_ONLY ones (the internal copy is the full pack, unchanged)."""
+    out = []
+    for p in pages:
+        t = page_tier(p.audience)
+        if t == QUOTE_ONLY:
+            keep = tier == QUOTE
+        else:
+            keep = t in TIER_RANK and TIER_RANK[t] <= TIER_RANK[tier]
+        if keep:
+            out.append(p)
+    return out if tier == INTERNAL else sorted(out, key=lambda p: KIND_ORDER.get(p.kind, 99))
+
+
+# Quote tier (spec §1a): the only kinds a quote copy may carry, and the ones it must carry.
+QUOTE_ALLOWED = {"cover", "quote_sheet", "flats", "measurements", "bom", "construction", "labels_packing",
+                 "decoration_spec", "factory_questions"}
+QUOTE_REQUIRED = {"cover", "quote_sheet", "flats", "measurements", "bom", "construction", "labels_packing",
+                  "factory_questions"}
+
+
+def tier_gate(pages, tier, decorated=True):
+    """G8 page-kind half, tier-aware ([] = pass). quote: only QUOTE_ALLOWED kinds, every QUOTE_REQUIRED kind (+
+    decoration_spec when decorated); never pattern / artwork_* / internal kinds. award: the legacy summary_gate rule
+    (FACTORY-tagged projects build as award unchanged), and no quote_sheet."""
+    probs = [s for s in _tag_problems(pages)]
+    sel = [p for p in tier_pages(pages, tier)]
+    have = {p.kind for p in sel}
+    if tier == QUOTE:
+        for p in sel:
+            if p.kind not in QUOTE_ALLOWED:
+                probs.append(f"{p.id}: kind {p.kind!r} is not allowed in a quote copy")
+        need = set(QUOTE_REQUIRED) | ({"decoration_spec"} if decorated else set())
+    elif tier == AWARD:
+        for p in sel:
+            if p.kind in INTERNAL_KINDS:
+                probs.append(f"{p.id}: kind {p.kind!r} is internal-only but tagged {p.audience}")
+            if p.kind == "quote_sheet":
+                probs.append(f"{p.id}: quote_sheet belongs to the quote copy only")
+        need = {k.key for k in KINDS if k.required == "always" or (k.required == "decorated" and decorated)}
+    else:
+        raise ValueError(f"tier_gate: tier {tier!r} (quote | award)")
+    for k in KINDS:
+        if k.key in need and k.key not in have:
+            probs.append(f"missing {tier} page kind {k.key!r} ({k.need})")
+    idx = [KIND_ORDER.get(p.kind, -1) for p in sel]
+    if idx != sorted(idx):
+        probs.append(f"{tier} pages out of order: " + " ".join(f"{p.id}:{p.kind}" for p in sel))
+    return probs
+
+
+def _tag_problems(pages):
+    probs = []
+    for p in pages:
+        if p.audience not in AUDIENCES:
+            probs.append(f"{p.id}: audience {p.audience!r} ({' | '.join(AUDIENCES)})")
+        if p.kind not in KIND_ORDER and p.kind not in INTERNAL_KINDS:
+            probs.append(f"{p.id}: unknown kind {p.kind!r}")
+        if p.audience not in (INTERNAL,) and p.audience in AUDIENCES and p.kind in INTERNAL_KINDS:
+            probs.append(f"{p.id}: kind {p.kind!r} is internal-only but tagged {p.audience}")
+    return probs
 
 
 def summary_gate(pages, decorated=True):
@@ -61,11 +139,11 @@ def summary_gate(pages, decorated=True):
     kind tagged factory, a bad audience tag, factory pages out of KINDS order."""
     probs = []
     for p in pages:
-        if p.audience not in (FACTORY, INTERNAL):
+        if p.audience not in AUDIENCES:
             probs.append(f"{p.id}: audience {p.audience!r} (factory | internal)")
         if p.kind not in KIND_ORDER and p.kind not in INTERNAL_KINDS:
             probs.append(f"{p.id}: unknown kind {p.kind!r}")
-        if p.audience == FACTORY and p.kind in INTERNAL_KINDS:
+        if p.audience in (FACTORY, QUOTE, AWARD, QUOTE_ONLY) and p.kind in INTERNAL_KINDS:
             probs.append(f"{p.id}: kind {p.kind!r} is internal-only but tagged factory")
     fac = [p for p in pages if p.audience == FACTORY]
     have = {p.kind for p in fac}
@@ -76,6 +154,22 @@ def summary_gate(pages, decorated=True):
     if idx != sorted(idx):
         probs.append("factory pages out of order: " + " ".join(f"{p.id}:{p.kind}" for p in fac))
     return probs
+
+
+def price_patterns():
+    """G4 (spec §3): a price in any currency or per-unit form, or the words that state our own number (the word patterns are
+    case-insensitive; currency codes and RRP / MSRP are matched as written).
+    Built so a quote sheet's blanks ("Unit price (USD): ______", "300 pcs", "retail-ready polybag") never hit."""
+    cur = r"(?:USD|EUR|RMB|CNY|HKD)"
+    num = r"\d+(?:[.,]\d+)?"
+    return [
+        r"\$ ?\d", r"US\$", cur + r" ?\d", r"[¥€£] ?\d",
+        num + r" ?(?:USD|EUR|RMB|CNY|元|€|¥|dollars?\b|euros?\b)",
+        num + r" ?/ ?(?:pcs|pc|piece|unit)\b", r"\bper (?:piece|pc|unit) \$?\d",
+        r"\bFOB ?\$?\d", r"\bEXW ?\$?\d",
+        r"(?i:\btarget price\b)", r"(?i:\bunit cost\b)", r"(?i:\blanded cost\b)", r"(?i:\bour margin\b)",
+        r"(?i:\bretail price\b)", r"\bRRP\b", r"\bMSRP\b",
+    ]
 
 
 def factory_pages(pages):

@@ -21,6 +21,21 @@ What it produces for a garment:
   the build unless `summary_gate(pages) == []` and `leak_gate(pdf_texts(factory), pdf_texts(internal), extra,
   current_rev)["ok"]` (0 hits in the factory copy, > 0 in the internal copy). Example: `projects/konpeito-jeans/kjfactory.py`.
 
+- **Quote pack vs award pack** (`engine/quote_pack.py`, `docs/QUOTE_PACK_SPEC.md`, LESSONS E16): bench factories get
+  a **quote copy** per factory (`build_quote_pack`): `<HK-Q-code>.pdf` + `README.txt` only, every decoration a grey
+  placeholder box (method, box size, stitches to the nearest 500, colours), no art, stitch, chart or pattern file and
+  no product name. Each copy is marked for its factory (footer on every page, PDF metadata + XMP, a harmless
+  variation: QC wording, question order, label style) and registered before it is built. The awarded factory gets the
+  **award copy** (`build_award_pack`) only after an agreement record exists: full pages + reference files, each file
+  marked with the copy code where its format has a header field. Gates G1-G10 run on the shipped bytes; any red =
+  no zip. `python engine/trace_mark.py <leaked file or text>` names the factory a copy was made for.
+  - **Private store (public repo):** the copy register, `agreements.json` and every supplier legal name / contact
+    live in `$HAKI_PRIVATE_DIR` (default `~/.haki-private/techpack-engine/`), which must be outside any git work tree
+    (the engine refuses otherwise). Never under `projects/*/inputs/` (committed), never in `factory.json`. Supplier
+    names come from a read-only PLM export: `python scripts/seed_supplier_names.py export.json` (no key, no PLM call).
+  - G7 recorded_by is self-attested until PLM: `agreements.json` rows must say `recorded_by: scribe-supplier-desk |
+    lifetime-coo`, but anyone with file access can type that; the PLM move (fq-rfq-in-plm) makes it a permission.
+
 Start with `CLAUDE.md` (how to run, conventions) and `LESSONS.md` (rules + checks). `docs/ROADMAP.md` covers the
 path to batch runs. Projects: `projects/drum-island-plum-pine` (embroidered work jacket),
 `projects/konpeito-jeans` (patches + direct embroidery, see `.claude/skills/embroidery-tech-pack`).
