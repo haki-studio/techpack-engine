@@ -44,13 +44,27 @@ BRIEF_PATTERNS = [r"(?i)\breference layer\b", r"(?i)\bfull reference\b"]
 # Rule: the base-size girths at the garment's control lines + the lengths that set its proportion — the numbers that
 # decide whether the sample fits at a glance. Listed most-important first; the brief takes the first 6-8 the project has.
 # The graded chart (every size, every POM) stays in the full tech pack.
+# key -> patterns from most to least specific. A row goes to the key whose MOST SPECIFIC pattern it matches, and
+# rows are sorted by name before assignment, so the order of a project's POM list never changes the pick
+# (review #69: "opening" took "Fly opening", "sleeve" took "Sleeve opening").
 KEY_POMS = {
-    "bottoms": [("waist", r"waist"), ("hip", r"\bhip|seat"), ("front rise", r"front rise|^rise"), ("inseam", r"inseam"),
-                ("leg opening", r"leg opening|hem opening|opening"), ("thigh", r"thigh"), ("back rise", r"back rise"),
-                ("knee", r"knee"), ("outseam", r"outseam")],
-    "tops": [("chest", r"chest|bust"), ("body length", r"body length|length.*hps|hps|centre back length|cb length|^length"),
-             ("shoulder", r"shoulder"), ("sleeve length", r"sleeve"), ("sweep / hem", r"sweep|hem|bottom"),
-             ("bicep", r"bicep|upper arm"), ("cuff opening", r"cuff|wrist|sleeve opening"), ("neck / hood", r"neck|hood|collar")],
+    "bottoms": [("waist", [r"relaxed waist|waist (width|circ)", r"waist(?!band (height|width))"]),
+                ("hip", [r"\bhip\b", r"\bseat\b"]),
+                ("front rise", [r"front rise", r"^rise\b"]),
+                ("inseam", [r"inseam|inside leg"]),
+                ("leg opening", [r"leg opening|hem opening|bottom opening", r"^(?!.*(fly|pocket|zip|placket)).*\bopening\b"]),
+                ("thigh", [r"thigh"]),
+                ("back rise", [r"back rise"]),
+                ("knee", [r"knee"]),
+                ("outseam", [r"outseam|outside leg"])],
+    "tops": [("chest", [r"chest|bust"]),
+             ("body length", [r"body length", r"length.*hps|\bhps\b|centre back length|\bcb length", r"^length\b"]),
+             ("shoulder", [r"shoulder"]),
+             ("sleeve length", [r"sleeve length", r"\bsleeve\b(?!.*(opening|width|cuff|bicep))"]),
+             ("sweep / hem", [r"sweep|hem width|bottom width", r"^(?!.*sleeve).*(\bhem\b|\bbottom\b)"]),
+             ("bicep", [r"bicep|upper arm"]),
+             ("cuff opening", [r"cuff|wrist|sleeve opening"]),
+             ("neck / hood", [r"neck (opening|width|circ)|collar (opening|length)", r"hood (height|width)", r"neck|hood|collar"])],
 }
 MIN_POMS, MAX_POMS = 6, 8
 
@@ -61,11 +75,15 @@ def pick_measurements(garment, poms, n=MAX_POMS):
     so the brief is not padded with blanks. Raises ValueError when fewer than 6 match: the brief never invents one."""
     if garment not in KEY_POMS:
         raise ValueError(f"garment {garment!r}: one of {sorted(KEY_POMS)}")
-    matched, used = [], set()
-    for _, pat in KEY_POMS[garment]:
-        for i, p in enumerate(poms):
-            if i not in used and re.search(pat, p["name"], re.I):
-                matched.append(p); used.add(i); break
+    keys = KEY_POMS[garment]
+    cands = sorted((tier, k, p["name"].strip().lower(), i)
+                   for i, p in enumerate(poms) for k, (_, pats) in enumerate(keys)
+                   for tier, pat in enumerate(pats) if re.search(pat, p["name"], re.I))
+    got, used = {}, set()
+    for tier, k, _, i in cands:                       # most specific match first; ties by key order, then by name
+        if k not in got and i not in used:
+            got[k] = poms[i]; used.add(i)
+    matched = [got[k] for k in sorted(got)]
     have = [p for p in matched if not p.get("supplied_by_factory")][:n]
     fill = [p for p in matched if p.get("supplied_by_factory")][:max(0, MIN_POMS - len(have))]
     out = [p for p in matched if any(p is q for q in have + fill)]
@@ -253,9 +271,13 @@ def render_svg(spec):
     for i, s in enumerate(spec["must_dos"], 1):
         right.para(s, 1.95, indent=3.5, bullet=f"{i}", lh=2.9)
     right.gap(1.5)
-    right.head("CHANGED SINCE " + spec.get("changed_since", "the last sample").upper())
-    for s in (spec["changed"] or ["Nothing changed: this is the first pack."]):
-        right.para(s, 1.9, indent=2.5, bullet="•", lh=2.85)
+    if spec["changed"]:
+        right.head("CHANGED SINCE " + spec.get("changed_since", "the last sample").upper())
+        for s in spec["changed"]:
+            right.para(s, 1.9, indent=2.5, bullet="•", lh=2.85)
+    else:                                             # a first pack has nothing to compare with: say so, no "changed" heading
+        right.head("FIRST PACK FOR THIS STYLE")
+        right.para("This is the first pack we send you for this style: everything is new.", 1.9, lh=2.85)
     right.gap(1.5)
     right.head("PLEASE CONFIRM IN YOUR REPLY (answer by number)")
     for i, s in enumerate(spec["questions"], 1):
@@ -336,7 +358,7 @@ def one_page_gate(pdf):
 
 def build_brief(spec, out_dir, internal_texts, extra_patterns=(), page_id="B1", png_width=2400):
     """render the brief (SVG -> PDF + PNG), write factory_spec.json, run the one-page and leak gates on the RENDERED
-    PDF. Returns dict(page, pdf, png, json, leak_gate). Raises BriefOverflow / AssertionError when a gate is red."""
+    PDF and on the factory_spec.json text. Returns dict(page, pdf, png, json, leak_gate). Raises BriefOverflow / AssertionError when a gate is red."""
     import cairosvg
     os.makedirs(out_dir, exist_ok=True)
     svg = render_svg(spec)
@@ -351,6 +373,14 @@ def build_brief(spec, out_dir, internal_texts, extra_patterns=(), page_id="B1", 
     assert not g["blind"], "brief leak gate found nothing in the INTERNAL copy: the gate is blind"
     assert not g["empty"], f"brief has no text layer the gate can read: {g['empty']}"
     assert g["ok"], f"brief leak gate: {g['factory_hits']} internal strings on the factory brief"
-    json.dump(spec_json(spec), open(p["json"], "w"), indent=1, ensure_ascii=False)
+    # factory_spec.json goes to the factory too and carries fields the page never prints (garment, every full_pack key,
+    # raw values): the same gate runs on its text, and nothing is written when it is red (review #69)
+    js = json.dumps(spec_json(spec), indent=1, ensure_ascii=False)
+    gj = leak_gate({os.path.basename(p["json"]): js}, internal_texts, list(extra_patterns) + BRIEF_PATTERNS,
+                   current_rev=spec["rev"])
+    for h in gj["factory"]:
+        print("BRIEF JSON LEAK:", h)
+    assert gj["ok"], f"factory_spec.json leak gate: {gj['factory_hits']} internal strings in the json"
+    open(p["json"], "w").write(js)
     page = Page(page_id, "brief", "Factory brief — one page", FACTORY, svg)
     return dict(page=page, svg=svg, leak_gate={k: v for k, v in g.items() if k != "patterns"}, **p)

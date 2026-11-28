@@ -154,3 +154,48 @@ def test_cjk_text_is_set_in_an_installed_cjk_font(tmp_path):
     fonts = {str(f.get_object()["/BaseFont"]) for f in PdfReader(pdf).pages[0]["/Resources"]["/Font"].values()}
     # cairo embeds the CJK subset under its own name (CairoFont-n-n); before the fix only the DejaVu pair was there
     assert any("DejaVu" not in f for f in fonts), fonts
+
+
+@pytest.mark.parametrize("field", ["garment", "full_pack"])
+def test_spec_json_leak_gate_red_then_green(tmp_path, field):
+    # review #69: the json carries fields the page never prints; a note planted there must turn the build red
+    planted = copy.deepcopy(SPEC)
+    if field == "garment":
+        planted["garment"] = "bottoms founder note 19 Oct LESSONS A14"
+    else:
+        planted["full_pack"] = dict(SPEC["full_pack"], note="founder note 19 Oct, see LESSONS A14")
+    assert "founder" not in FB.render_svg(planted)                        # the PDF gate alone cannot see it
+    with pytest.raises(AssertionError, match="factory_spec.json leak gate"):
+        FB.build_brief(planted, str(tmp_path / "red"), INTERNAL_TEXT)
+    assert not os.path.exists(tmp_path / "red" / "factory_spec.json")
+    r = FB.build_brief(SPEC, str(tmp_path / "green"), INTERNAL_TEXT)
+    assert os.path.exists(r["json"]) and "founder" not in open(r["json"]).read()
+
+
+def test_pick_is_independent_of_list_order_and_specific():
+    import random
+    base = [p["code"] for p in FB.pick_measurements("bottoms", POMS)]
+    for seed in range(5):
+        sh = POMS[:]; random.Random(seed).shuffle(sh)
+        assert [p["code"] for p in FB.pick_measurements("bottoms", sh)] == base
+    # a generic word must not steal a row from its own key
+    b = [dict(name=n) for n in ("Fly opening", "Waist", "Hip", "Front rise", "Inseam", "Leg opening", "Thigh")]
+    assert "Leg opening" in [p["name"] for p in FB.pick_measurements("bottoms", b)]
+    assert "Fly opening" not in [p["name"] for p in FB.pick_measurements("bottoms", b)]
+    tops = [dict(name=n) for n in ("Sleeve opening", "Chest", "Body length", "Shoulder", "Sleeve length", "Sweep", "Bicep")]
+    for order in (tops, tops[::-1]):
+        got = {p["name"] for p in FB.pick_measurements("tops", order)}
+        assert {"Sleeve length", "Sleeve opening"} <= got
+    # with only "Sleeve opening", it is the cuff, never the sleeve length
+    t2 = [dict(name=n) for n in ("Sleeve opening", "Chest", "Body length", "Shoulder", "Sweep", "Bicep")]
+    names = [p["name"] for p in FB.pick_measurements("tops", t2)]
+    assert names.index("Sleeve opening") == len(names) - 1                  # sits in the cuff slot, after bicep
+    # the neck slot takes the neck WIDTH (a control measurement), not a drop that sorts first by name (Pixel Sky)
+    t3 = t2 + [dict(name="Back neck drop"), dict(name="Neck opening")]
+    assert FB.pick_measurements("tops", t3)[-1]["name"] == "Neck opening"
+
+
+def test_first_pack_has_no_changed_since_heading(tmp_path):
+    first = copy.deepcopy(SPEC); first["changed"] = []
+    text = FC.pdf_texts(FB.build_brief(first, str(tmp_path), INTERNAL_TEXT)["pdf"])[0]
+    assert "CHANGED SINCE" not in text and "FIRST PACK FOR THIS STYLE" in text

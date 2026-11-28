@@ -55,3 +55,15 @@ Branch `factory-brief`, stacked on PR #68 (`fq-quote-pack-build`, 3f3b7fd). Brie
 
 ## Pending
 - PR to open (base `fq-quote-pack-build`), DONE to lead-product-techpack-signal.
+
+## Review round 1 (reviewer on #69, via the lead)
+- MUST FIX done: `factory_spec.json` is now leak-gated (same patterns as the page) BEFORE it is written; red build =
+  no json. Test plants a note in `garment` and in `full_pack` (fields the page never prints): red on the old engine
+  (DID NOT RAISE), green now.
+- KEY_POMS is now specificity tiers + exclusions, candidates sorted by (tier, key, name): POM list order no longer
+  changes the pick (shuffle test), "Fly opening" never takes leg opening, "Sleeve opening" is the cuff, not the sleeve.
+  Neck slot prefers neck opening/width over "Back neck drop" (caught on the Pixel Sky rebuild: J -> L until fixed).
+- First pack: heading "FIRST PACK FOR THIS STYLE" instead of "CHANGED SINCE ..." when `changed` is empty.
+- Pixel Sky: `BANNED_PDF = BANNED[:-1]` named + commented (last pattern is end-of-line anchored; meaningless on
+  extracted PDF text); Q5 says "on the quote sheet", not "(Q1)".
+- Tests run with the venv: `~/.venvs/techpack/bin/python -m pytest` (system python3 lacks cairosvg/pypdf).

@@ -668,15 +668,19 @@ def p_r1():
     return o
 
 # ---------------------------------------------------------------- supplier-copy text gate (TD chair L1)
+# The last pattern is line-anchored ("confirmed)" at the end of a line): extracted PDF text breaks lines wherever the
+# layout wraps, so on a PDF it fires on factory-facing "(… confirmed)" wraps and proves nothing. PDF text gates
+# (text_hits, the B1 brief) therefore use BANNED_PDF = BANNED[:-1].
 BANNED = [r"factory\.json", r"gates?_", r"\bgates?\b", r"\bIoU\b", r"LESSONS", r"status_set", r"[Ff]actory said", r"[Ff]ounder", r"\bIP\b",
           r"\bRev [A-F]\b", r"Claude", r"\.py\b", r"\.json\b", r"inputs/", r"Drum Island", r"Mandy", r"read-back", r"phoenix", r"sprite",
           r"\bA1[0-9]\b", r"\bPS-\d", r"\bTD\b", r"chair", r"confirmed\)\s*$"]
+BANNED_PDF = BANNED[:-1]
 def text_hits(pdf):
     """[(page, pattern, snippet)] for every banned string in the rendered PDF text"""
     hits = []
     for i, pg in enumerate(PdfReader(pdf).pages, 1):
         tx = pg.extract_text() or ""
-        for pat in BANNED[:-1]:
+        for pat in BANNED_PDF:
             for m in re.finditer(pat, tx): hits.append((i, pat, tx[max(0, m.start() - 30): m.end() + 30].replace("\n", " ")))
     return hits
 
@@ -721,7 +725,7 @@ def brief_spec(n_pages):
                    "Please propose your nearest TCX for sky blue, cream, navy and black.",
                    "Please state the shell fibre content and the weight you will use.",
                    f"Confirm one hooping per embroidery file on your frames (largest: {BIG}).",
-                   "Confirm the price and the date for the fit sample in M (Q1)."],
+                   "Confirm the price and the date for the fit sample in M (on the quote sheet)."],
         full_pack=dict(file=RFQ_FILE, rev=REV, pages=n_pages))
 
 def render(pages, out):
@@ -763,7 +767,7 @@ def build():
     assert not hr, f"rfq_text_gate: {len(hr)} internal / old-factory strings in the supplier copy"
     _, n_i = build_mode("internal")                    # rebuild so R1 shows this run's gate result
     print("rfq_text_gate ok:", len(hi), "hits in internal, 0 in RFQ")
-    br = FBR.build_brief(brief_spec(n_r), OUT, FC.pdf_texts(inn), BANNED[:-1])   # standalone brief + factory_spec.json, same gates
+    br = FBR.build_brief(brief_spec(n_r), OUT, FC.pdf_texts(inn), BANNED_PDF)   # standalone brief + factory_spec.json, same gates
     print("FACTORY BRIEF 1 page:", br["pdf"], br["png"], br["json"], "leak", br["leak_gate"]["factory_hits"], "/", br["leak_gate"]["internal_hits"])
     return rfq, inn
 
