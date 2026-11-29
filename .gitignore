@@ -27,3 +27,10 @@ inbox/*
 status.html
 projects/*/STATUS.json
 .claude/worktrees/
+
+# quote pack private store (public repo, LESSONS E16): never commit these, wherever they land
+.haki-private/
+**/register.jsonl
+**/agreements.json
+**/suppliers.json
+**/marks/*_gate.json
