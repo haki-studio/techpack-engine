@@ -24,7 +24,10 @@ jobs:
           python-version: "3.10"
           cache: pip
           cache-dependency-path: requirements.txt
-      # cairosvg/cairocffi need the system cairo library; tests/test_labelsheet.py renders PDFs with pdftoppm (poppler)
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libcairo2 poppler-utils
+      # cairosvg/cairocffi need the system cairo library; tests/test_labelsheet.py renders PDFs with pdftoppm (poppler).
+      # fonts-ipafont-gothic gives IPAPGothic/IPAGothic, a family engine/factory_brief.py _cjk_font() looks for, so
+      # tests/test_factory_brief.py::test_cjk_text_is_set_in_an_installed_cjk_font runs the real check (cairo has no
+      # per-glyph fallback; without a CJK font Japanese patch names print as empty boxes)
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libcairo2 poppler-utils fontconfig fonts-ipafont-gothic
       - run: pip install -r requirements.txt
       - run: python -m pytest -q tests
