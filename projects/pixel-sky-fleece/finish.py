@@ -12,7 +12,9 @@ def shrink(src):
             im = img.image
             if max(im.size) > 3000: im.thumbnail((3000, 3000))
             img.replace(im.convert("RGB"), quality=82)
-    w.compress_identical_objects(remove_identicals=True, remove_orphans=True); w.write(dst); return dst
+    try: w.compress_identical_objects(remove_duplicates=True, remove_unreferenced=True)        # pypdf >= 5.x names
+    except TypeError: w.compress_identical_objects(remove_identicals=True, remove_orphans=True)  # older pypdf
+    w.write(dst); return dst
 
 rfq = shrink(f"{OUT}/HAKI_{STYLE}_RFQ_{REV}.pdf"); internal = shrink(f"{OUT}/HAKI_{STYLE}_TECHPACK_{REV}.pdf")
 pkg = f"{OUT}/pkg"; shutil.rmtree(pkg, ignore_errors=True)

@@ -12,6 +12,7 @@ import sheet as SHT
 from sheet import t, doc, INK, MUTED, RED, GREEN, ORANGE, SW, SH, embed
 import factory, tech
 import fleece as FL, pattern as PT, pattern_draw as PD, jacquard as JQ
+import factory_brief as FBR, factory_copy as FC
 
 STYLE = "HK-FL-PIXSKY"; REV = "Rev G"; DATE = "22 Oct 2026"; NAME = "Pixel Sky sherpa fleece jacket"
 SHT.FOOT = f"HAKI STUDIOS · {NAME} · {STYLE} · {REV} · {DATE}"
@@ -667,22 +668,70 @@ def p_r1():
     return o
 
 # ---------------------------------------------------------------- supplier-copy text gate (TD chair L1)
+# The last pattern is line-anchored ("confirmed)" at the end of a line): extracted PDF text breaks lines wherever the
+# layout wraps, so on a PDF it fires on factory-facing "(… confirmed)" wraps and proves nothing. PDF text gates
+# (text_hits, the B1 brief) therefore use BANNED_PDF = BANNED[:-1].
 BANNED = [r"factory\.json", r"gates?_", r"\bgates?\b", r"\bIoU\b", r"LESSONS", r"status_set", r"[Ff]actory said", r"[Ff]ounder", r"\bIP\b",
           r"\bRev [A-F]\b", r"Claude", r"\.py\b", r"\.json\b", r"inputs/", r"Drum Island", r"Mandy", r"read-back", r"phoenix", r"sprite",
           r"\bA1[0-9]\b", r"\bPS-\d", r"\bTD\b", r"chair", r"confirmed\)\s*$"]
+BANNED_PDF = BANNED[:-1]
 def text_hits(pdf):
     """[(page, pattern, snippet)] for every banned string in the rendered PDF text"""
     hits = []
     for i, pg in enumerate(PdfReader(pdf).pages, 1):
         tx = pg.extract_text() or ""
-        for pat in BANNED[:-1]:
+        for pat in BANNED_PDF:
             for m in re.finditer(pat, tx): hits.append((i, pat, tx[max(0, m.start() - 30): m.end() + 30].replace("\n", " ")))
     return hits
+
+# ---------------------------------------------------------------- B1 factory brief (RFQ copy page 1 + standalone, LESSONS E17)
+RFQ_FILE = f"HAKI_{STYLE}_RFQ_{REV.replace(' ', '')}.pdf"          # the name the supplier zip carries (finish.py)
+def _flat(path):
+    def draw(x, y, w, h):
+        o = []; img_fit(o, path, x, y, w, h); return "".join(o)
+    return draw
+def brief_spec(n_pages):
+    """the one-page brief from the same data the pages read (chart, BOM constants, stitch files, placements)"""
+    poms = []
+    for k, (nm, how, vals, tol, src) in CH.items():
+        half = how.startswith("1/2")
+        poms.append(dict(code=k, name=nm + (" ½" if half else ""), value=f"{vals[SIZES.index('M')]:g} cm", tol=f"±{tol:g}",
+                         proposed="PROPOSED" in src))
+    deco = [dict(element="Clouds + sky (+ bird, option A)", method="knitted in (jacquard), 2.5 mm cells", size="engineered per panel",
+                 placement="fronts, back, sleeves: our cell maps (J2)", proposed=True)]
+    for F, nm, use in FILES:
+        r = GATES[F]; part = nm.split(" — ")
+        deco.append(dict(element=f"{F} {part[0]}" + (" (option B)" if F == "E1B" else ""), method=f"embroidery, {r['threads']} threads",
+                         size=f"{r['size_mm'][0]:.0f} x {r['size_mm'][1]:.0f} mm", placement=f"{part[-1]}, piece {r['piece']}; exact position on G1"))
+    return dict(
+        name=NAME, style=STYLE, rev=REV, date=DATE, garment="tops",
+        colourways=[dict(name="sky blue + cream, black bird, navy binding", tcx=None, proposed=True)],
+        sizes=list(SIZES), base_size="M", qty="please quote at " + " / ".join(str(q) for q in LADDER) + " pcs, all sizes", sample_due=None,
+        flats_layout="stack", flats=[("FRONT (M)", _flat(f"{OUT}/flat_front_A.png")), ("BACK (M)", _flat(f"{OUT}/flat_back.png"))],
+        measurements=FBR.pick_measurements("tops", poms), chart_ref="T3",
+        materials=[("Shell", f"engineered pile jacquard sherpa, sky blue / cream, {PILE}, ~ 300 g/m²"),
+                   ("Collar", f"{FL.COLLAR_H/10:.0f} cm stand: sky-blue taslan outer, cream sherpa inner"),
+                   ("Binding", f"navy taslan, cross-cut, {FL.BIND_W/10:.1f} cm finished (hem, cuffs)"),
+                   ("Zips", f"CF #5 coil separating, black, blue pull; 2 pocket zips #3 coil navy, {FL.PKT_L/10:.1f} cm"),
+                   ("Embroidery", "40 wt polyester; water-soluble topping on the pile, cutaway backing"),
+                   ("Labels", "main + size label on the navy neck tape, care / content / origin label, hangtag (T6)")],
+        must_dos=["Fit sample in M first, in a plain sherpa of the same pile and weight, before the size set.",
+                  "Measure at the base of the pile (the knitted ground), never at the pile surface.",
+                  "Knit the jacquard from our cell maps, 1 cell = 2.5 mm finished; send a photo of the F02 knit-down flat with a ruler before bulk.",
+                  f"Hem and cuffs: navy binding {FL.BIND_W/10:.1f} cm finished, enclosing the cut edge (no rib); {FL.CUFF_EL_W/10:.0f} cm elastic in the cuff channel.",
+                  "Embroider with water-soluble topping on the pile and cutaway backing, one hooping per file."],
+        decoration=deco, changed_since="your last pack", changed=[],
+        questions=["Can you knit 3 colours into the sherpa (sky, cream, black bird)? If not, we use option B (embroidered bird E1B).",
+                   "Please propose your nearest TCX for sky blue, cream, navy and black.",
+                   "Please state the shell fibre content and the weight you will use.",
+                   f"Confirm one hooping per embroidery file on your frames (largest: {BIG}).",
+                   "Confirm the price and the date for the fit sample in M (on the quote sheet)."],
+        full_pack=dict(file=RFQ_FILE, rev=REV, pages=n_pages))
 
 def render(pages, out):
     w = PdfWriter(); tag = os.path.basename(out).split("_")[2].lower()
     for i, pg in enumerate(pages, 1):
-        svg = doc(pg); pdf = f"{PG}/{tag}_p{i:02d}.pdf"; cairosvg.svg2pdf(bytestring=svg.encode(), write_to=pdf)
+        svg = pg if isinstance(pg, str) else doc(pg); pdf = f"{PG}/{tag}_p{i:02d}.pdf"; cairosvg.svg2pdf(bytestring=svg.encode(), write_to=pdf)
         cairosvg.svg2png(bytestring=svg.encode(), write_to=f"{PG}/prev_{tag}_p{i:02d}.png", output_width=2000)
         w.append(PdfReader(pdf))
     w.write(out); print("pages", len(pages), out, round(os.path.getsize(out) / 1e6, 1), "MB")
@@ -694,6 +743,7 @@ def build_mode(mode):
              "T5 BOM + trims + colour standard", "T6 Labels + packaging", "T7 Seams, stitches + assembly", "J1 Jacquard method + files", "J2 Jacquard panel maps (M)",
              "J3 Jacquard vs mockup", "G1 Embroidery overview + placement", "G2 E1 sparkles (F02)", "G3 E2 sparkles (F01)", "G4 E3 sleeve sparkles (S02)",
              "G5 E1B bird + sparkles (option B)", "F1 Strike-off + threads", "F2–F3 Factory questions", "Q2 Open points"]
+    if RFQ(): names = ["B1 Factory brief (one page)"] + names
     if not RFQ(): names += ["Q3 Decisions log + holds (internal)", "R1 LESSONS checks (internal)"]
     index, k = [], 1
     for n in names: index.append((n, k)); k += 2 if n.startswith("F2") else 1
@@ -702,6 +752,7 @@ def build_mode(mode):
     for (F, nm, use), pg in zip(FILES, ["G2", "G3", "G4", "G5"]): pages.append(gf(F, nm, use, pg))
     pages += [p_f1()] + f_pages() + [p_q2()]
     if not RFQ(): pages += [p_q3(), p_r1()]
+    if RFQ(): pages = [FBR.render_svg(brief_spec(len(pages) + 1))] + pages        # B1 = page 1 of the supplier copy
     out = f"{OUT}/HAKI_{STYLE}_{'RFQ' if RFQ() else 'TECHPACK'}_{REV.replace(' ', '')}.pdf"
     render(pages, out); return out, len(pages)
 
@@ -716,6 +767,8 @@ def build():
     assert not hr, f"rfq_text_gate: {len(hr)} internal / old-factory strings in the supplier copy"
     _, n_i = build_mode("internal")                    # rebuild so R1 shows this run's gate result
     print("rfq_text_gate ok:", len(hi), "hits in internal, 0 in RFQ")
+    br = FBR.build_brief(brief_spec(n_r), OUT, FC.pdf_texts(inn), BANNED_PDF)   # standalone brief + factory_spec.json, same gates
+    print("FACTORY BRIEF 1 page:", br["pdf"], br["png"], br["json"], "leak", br["leak_gate"]["factory_hits"], "/", br["leak_gate"]["internal_hits"])
     return rfq, inn
 
 if __name__ == "__main__":

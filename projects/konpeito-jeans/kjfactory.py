@@ -5,14 +5,17 @@ LESSONS E15). Run after kjstitch / kjsoot / kjcompare (it calls kjpages.build tw
   out/Konpeito jeans - <REV> - FACTORY REFERENCE.zip   stitch files, 1:1 previews, thread charts, art, labels, README
   out/Konpeito jeans - <REV> - INTERNAL.pdf            the full pack: compare sheets, QA tables, decisions log
   out/factory/leak_gate.json                           red-then-green text gate on the rendered PDFs + README
+  out/Konpeito jeans - <REV> - FACTORY BRIEF.pdf/.png  the one-page brief (engine/factory_brief.py, LESSONS E17); also page 1 of the SUMMARY
+  out/factory_spec.json                                the brief's key specs, structured (for the factory readback)
 """
 import os, json, shutil, subprocess, zipfile
 import cairosvg
 from pypdf import PdfWriter, PdfReader
 import factory_copy as FC
+import factory_brief as FBR
 from factory_copy import Page, FACTORY, INTERNAL
 import kjpages as P
-from kjcore import REV, SIZES
+from kjcore import REV, SIZES, STYLE, DATE
 import sheet
 from sheet import t, INK, MUTED
 
@@ -37,7 +40,68 @@ TITLES = {"T1": "Cover + contents", "T2": "Flats — front + back", "T3": "Measu
           "G1": "Embroidery files + thread chart", "G2": "01 Coin-pocket patch こんぺいとう", "G3": "02 Konpeito spill (facing)",
           "G4": "03 Waistband patch ちひろ note", "G5": "04 / 05 / 06 Back pockets — 'haki' + konpeito", "G7": "07 Front-leg trail — konpeito + soot sprites", "F1": "Strike-off, threads + our requests"}
 
+BRIEF_ID = "BR"
+TAGS[BRIEF_ID] = ("brief", FACTORY)
+TITLES[BRIEF_ID] = "Factory brief — one page"
 from kjfactory_words import EXTRA, KJ_SCRUB      # data-free, so tests/test_konpeito_factory_words.py runs in a fresh checkout
+
+
+def _fit(which):
+    """draw(x, y, w, h): the front / back flat (with its embroidery) fitted + centred in the box"""
+    bx0, by0, bx1, by1 = P.FB if which == "front" else P.BB
+    def draw(x, y, w, h):
+        s = min(w / (bx1 - bx0), h / (by1 - by0))
+        ox = x + (w - (bx1 - bx0) * s) / 2 - bx0 * s
+        oy = y + (h - (by1 - by0) * s) / 2 - by0 * s
+        return P.flat_group(which, ox, oy, s)
+    return draw
+
+
+def _inch(v):
+    return f'{v:g}" ({v * 2.54:.1f} cm)'
+
+
+def brief_spec(n_pages):
+    """the one-page brief, from the data the pack pages read (kjpages: chart, BOM, element list, stitch files)"""
+    base = "32"
+    poms = [dict(code=c, name=n, value=_inch(P.HI[base][i]) if i is not None else "from your HI spec",
+                 tol=(tol + '"') if i is not None else "—", supplied_by_factory=i is None) for c, n, _, i, tol in P.POM]
+    bom = {r[0]: r for r in P.bom_rows()}
+    mat = [("Shell", bom["Shell"][1].split(";")[0] + ", " + bom["Shell"][2].split(" (")[0]),
+           ("Pocket bag", f"{bom['Pocket bag'][1]}, {bom['Pocket bag'][2]}"),
+           ("Thread", f"{bom['Thread — topstitch'][2]}: topstitch {bom['Thread — topstitch'][1].split('polyester ')[1].split(' (')[0]}, "
+                      f"overlock {bom['Thread — overlock'][1].split('polyester ')[1].split(' (')[0]}"),
+           ("Embroidery", bom["Embroidery threads"][1].split(", thread chart")[0]),
+           ("Hardware", f"{bom['Shank button'][1].split(',')[0].replace('Flat tack button with shank', 'shank button')} {bom['Shank button'][1].split(', ')[1]}; "
+                        f"{bom['Zip'][1].split(',')[0]} zip; {bom['Rivets'][3]} × {bom['Rivets'][1].split(' (')[0].lower()}; all {bom['Rivets'][2]}"),
+           ("Labels", "main + size label inside CB, care label in the waist seam (label pages)")]
+    deco = []
+    for k, no, title, piece, process, stem in P.EL:
+        w, h = P.RB[k]["size_mm"]
+        deco.append(dict(element=f"{no} {title}", method=process, size=f"{w:.0f} × {h:.0f} mm", placement=piece))
+    return dict(
+        name=TITLE, style=STYLE, rev=REV, date=DATE, garment="bottoms",
+        colourways=[dict(name="washed black", tcx="no TCX: wash to match the mockup")],
+        sizes=list(SIZES), base_size=base, qty="per size on the purchase order", sample_due=None,
+        flats=[("FRONT", _fit("front")), ("BACK", _fit("back"))],
+        measurements=FBR.pick_measurements("bottoms", poms), chart_ref="T3",
+        materials=mat,
+        must_dos=["Embroider 02 and 04–07 flat on the cut panels before you sew; they go through the wash (polyester, colour-fast).",
+                  "Sew patches 01 + 03 on AFTER the wash, then the 2 coin-pocket rivets.",
+                  "Wash: enzyme + stone wash to the mockup's washed black, a faded charcoal (not jet black). Send a washed panel first.",
+                  "No back yoke and no knee seam: front and back legs are one piece each, waist to hem.",
+                  "L / R = the WEARER's. All topstitch in DTM black; embroidery positions are finished-garment mm (T8)."],
+        decoration=deco,
+        changed_since="the previous pack",
+        changed=["07a + 07b front-leg trail: each soot sprite's arm now leaves the side of the body facing the candy it holds, "
+                 "then goes up to the underside of that candy. Both stitch files are new; everything else is unchanged."],
+        questions=["Your sample date, and the quantity per size you will cut.",
+                   "Back rise, thigh, knee + outseam per size from your HI spec (blue cells, T3).",
+                   "A washed panel (or first sample) that matches the mockup wash, before bulk.",
+                   "Strike-off of every embroidery file at size 32 positions, sewn and washed (F1).",
+                   "In your reply, restate the size-32 measurements and the decoration sizes above."],
+        full_pack=dict(file=os.path.basename(SUMMARY), rev=REV, pages=n_pages),
+    )
 
 
 def tagged(pages):
@@ -186,10 +250,14 @@ def build():
     pages = tagged(P.PAGES)
     probs = FC.summary_gate(pages)
     assert not probs, probs
+    spec = brief_spec(len(FC.factory_pages(pages)) + 1)
+    pages = [Page(BRIEF_ID, "brief", TITLES[BRIEF_ID], FACTORY, FBR.render_svg(spec))] + pages
     fac = FC.factory_pages(pages)
+    assert fac[0].kind == "brief" and len(fac) == spec["full_pack"]["pages"], (fac[0].kind, len(fac))
     rules = FC.BASE_SCRUB + KJ_SCRUB
     for p in fac:
         if p.id == "G5": p.svg = back_pockets()
+        if p.kind == "brief": continue           # built clean + gated on its own (factory_brief.build_brief below)
         p.svg = FC.scrub_svg(cover(fac) if p.kind == "cover" else p.svg, rules)
     render(fac, SUMMARY, "fac")
     fac_pdfs = {p.id: f"{FOUT}/fac_{p.id}.pdf" for p in fac}
@@ -206,6 +274,10 @@ def build():
     assert not g["blind"], "leak gate found nothing in the INTERNAL copy — the gate is blind"
     assert not g["empty"], f"factory summary pages with no text layer (the gate cannot read them): {g['empty']}"
     assert g["ok"], f"leak gate: {g['factory_hits']} internal strings in the factory summary"
+    assert len(PdfReader(SUMMARY).pages) == spec["full_pack"]["pages"], "brief footer page count != SUMMARY pages"
+    # 3b · the one-page brief, standalone (+ factory_spec.json): one-page gate + leak gate on its own rendered PDF
+    br = FBR.build_brief(spec, "out", internal, EXTRA, page_id=BRIEF_ID)
+    print(f"FACTORY BRIEF 1 page: {br['pdf']} + {br['png']} + {br['json']}")
     # 4 · reference zip (stitch files, previews, labels): every shipped file's text + metadata through the same gate
     texts = reference_zip(fac_pdfs)
     gz = FC.leak_gate(texts, internal, EXTRA, current_rev=REV)

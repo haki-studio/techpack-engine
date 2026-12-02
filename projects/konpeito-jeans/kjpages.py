@@ -326,10 +326,10 @@ WASH_TARGET = ("Washed black, matched to the MOCKUP (T2 flats source image): a f
                "front, deepest shade ~#202020 in the creases and waistband, highs ~#444343-#555353 (read from the mockup pixels). Lighter: "
                "front upper thighs below the pockets, front knees and the hem; back seat below the pockets and the back of the knees; seams, "
                "pocket edges and hems slightly worn lighter. Darker: waistband, fly area, creases at the hip and behind the knee.")
-def T5():
-    o = hdr("T5 · BILL OF MATERIALS", "Per garment. Fabric, threads, hardware + label types = the Hidden Inventory pants BOM (factory tech pack CAMOPANTS1 p. 8–9). Amber [proposed — confirm] = factory to confirm or correct; [MISSING] = Haki still owes it.", "T5")
+def bom_rows():
+    """T5 rows (item, description, colour, pcs, where): also read by the factory brief (kjfactory.brief_spec)"""
     sz = " ".join(SIZES)
-    rows = [
+    return [
         ["Shell", "RHT 3x1 denim, 12 oz, 100 % cotton (as HI); wash: enzyme + stone wash to the mockup's washed black (T6)", "washed black (T6)", "—", "legs, waistband, pockets, loops"],
         ["Pocket bag", "40's twill, 160 GSM, 100 % cotton (as HI)", "DTM black", "—", "front pocket bags"],
         ["Interlining", "Waistband interlining as the HI production waistband (the HI BOM lists none)  [proposed — confirm]", "black", "—", "waistband"],
@@ -348,6 +348,9 @@ def T5():
         ["Hangtag + string", "Hangtag artwork: to follow [MISSING]; label string through the size-label loop; retail sticker on the hangtag (as HI)", "", "1", "hung from the SIZE label"],
         ["Barcode", "Barcode per size: HK code from PLM: to follow [MISSING] (Code 128, printed on the polybag sticker)", "print black", "1", "polybag sticker"],
         ["Packing", "Packing design: to follow from Haki [MISSING]. Until then as HI: transparent polybag 43 × 31 cm + polybag sticker bottom left", "", "1", ""]]
+def T5():
+    o = hdr("T5 · BILL OF MATERIALS", "Per garment. Fabric, threads, hardware + label types = the Hidden Inventory pants BOM (factory tech pack CAMOPANTS1 p. 8–9). Amber [proposed — confirm] = factory to confirm or correct; [MISSING] = Haki still owes it.", "T5")
+    rows = bom_rows()
     tb, y = table(12, 35, [("Item", 33), ("Description", 150), ("Colour", 36), ("Pcs", 8), ("Where", 50)], rows, 1.8, 6.3)
     o.append(tb)
     o.append(t(12, y + 1.5, "Note: all items to be OEKO-TEX certified (as HI).", 2.2, 700))

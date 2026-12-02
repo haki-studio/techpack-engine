@@ -37,6 +37,9 @@ class Kind:
 
 # Order = order in the factory summary. A page kind that is not here is internal-only.
 KINDS = [
+    # page 1 when a project builds one (engine/factory_brief.py, LESSONS E17). Optional: projects without one build as before.
+    # Not in QUOTE_ALLOWED: the brief carries the award-stage key specs (decoration placement, sample date).
+    Kind("brief", "one page: key specs, top must-dos, what changed, questions to confirm; the full tech pack behind it", "optional"),
     Kind("cover", "style, colourway, size range, order quantity, contents", "always"),
     Kind("quote_sheet", "ladder, qty per colourway + size ratio, blanks for every price the factory names", "quote"),
     Kind("flats", "front + back flats with callouts", "always"),
