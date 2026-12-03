@@ -4,8 +4,9 @@
   HAKI_<STYLE>_TECHPACK_RevG.pdf  internal full pack = the same pages + full J3 / G pages, decisions log Q3, R1 checks
 Garment pages T*, jacquard J*, embroidery G*, factory requests F*, quote Q1, open points Q2. Every number is read from a
 generated file (DST read-back via gates_fl.json, jacquard_stats.json, the pattern, clearances.json).
-usage: python3 pack.py"""
-import os, re, json
+usage: python3 pack.py [--upload | --dry-run]   --upload sends the internal TECHPACK + the FACTORY BRIEF to the private
+  Supabase bucket `techpacks` after every gate passed (engine/storage_upload.py, LESSONS E18); off by default"""
+import os, re, sys, json
 import cairosvg
 from pypdf import PdfWriter, PdfReader
 import sheet as SHT
@@ -13,6 +14,7 @@ from sheet import t, doc, INK, MUTED, RED, GREEN, ORANGE, SW, SH, embed
 import factory, tech
 import fleece as FL, pattern as PT, pattern_draw as PD, jacquard as JQ
 import factory_brief as FBR, factory_copy as FC
+import storage_upload as SU
 
 STYLE = "HK-FL-PIXSKY"; REV = "Rev G"; DATE = "22 Oct 2026"; NAME = "Pixel Sky sherpa fleece jacket"
 SHT.FOOT = f"HAKI STUDIOS · {NAME} · {STYLE} · {REV} · {DATE}"
@@ -772,4 +774,6 @@ def build():
     return rfq, inn
 
 if __name__ == "__main__":
-    build()
+    up = SU.from_argv(sys.argv[1:])          # --upload without env exits 2 here, before the build
+    _, inn = build()                         # every gate asserts: a red gate never reaches the upload
+    up.finish("pixel-sky-fleece", [inn, FBR.brief_paths(OUT, NAME, REV)["pdf"]])
