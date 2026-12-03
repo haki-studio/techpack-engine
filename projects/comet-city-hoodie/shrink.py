@@ -8,5 +8,5 @@ for page in w.pages:
         if max(im.size) > maxpx:
             im.thumbnail((maxpx, maxpx))
         img.replace(im.convert("RGB"), quality=q)
-w.compress_identical_objects(remove_identicals=True, remove_orphans=True)
+w.compress_identical_objects(remove_duplicates=True, remove_unreferenced=True)
 w.write(dst)
