@@ -69,7 +69,9 @@ def sanitize_name(name: str) -> str:
 def read_secret_file(path: str) -> str:
     if os.stat(path).st_mode & (stat.S_IRWXG | stat.S_IRWXO):
         raise SystemExit(f"{path} is readable by others: chmod 600 it")
-    return open(path, encoding="utf-8").read().strip()
+    raw = open(path, encoding="utf-8").read().strip()
+    m = re.search(r"^(?:export\s+)?CRON_SECRET\s*=\s*['\"]?([^'\"\n]+)", raw, re.M)   # an env file, like the box's N2 file
+    return m.group(1).strip() if m else raw
 
 
 class FakePLM:
