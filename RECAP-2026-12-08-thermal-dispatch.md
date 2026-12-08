@@ -25,3 +25,10 @@ The origin/main merge conflicted add/add on 3 thermal files only because #74 was
 
 ## Next
 - Replace the placeholder art with the real flame file + separations (same names or edit the JSON), delete make_placeholder_art.py.
+
+## Update: #72 merged (a2d1f16)
+- Merged origin/main again (clean, no conflicts); every print-page file now equals main's copy. PR #75 is no longer stacked.
+- Colour helpers: thermal_family never had its own body_hex / dark / COLOUR_HEX (it reaches them only through the tee
+  page functions and print_page, which already use engine/family/colour.py). Nothing to switch; the K1 swatch greys are
+  fabric-illustration colours, not body colours.
+- Re-checked: dispatch + thermal + print-page tests 46 passed; tee page SVG sha256 (37) identical to main a2d1f16.
