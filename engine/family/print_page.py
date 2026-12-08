@@ -5,7 +5,7 @@ carries everything a factory needs to print our art: placement on the body from 
 halftone / mesh / underbase / films / sampling (methods.yaml `screen` fields with `page: print`) and the art-file block
 naming BOTH files — the AI original (design history) and the human-edited final (the only production art).
 
-page(spec, d, P) draws it; P = the family's page module (needs H, fit, Map, draw_flat, table, body_hex, dark), so a
+page(spec, d, P) draws it; P = the family's page module (needs H, fit, Map, draw_flat, table; body colour comes from family/colour.py), so a
 family that is not the tee passes its own module.
 """
 import base64, io, json, os
@@ -14,6 +14,7 @@ from sheet import t, SW, SH, INK, MUTED, RED, GREEN
 from render import f
 from .spec import V, TAG, SpecError, val, is_prop
 from .draw import PROP, ALT, GUIDE, vt, wrap, para, vpara, dim
+from .colour import body_hex
 
 CONTRACT = "haki-print-page/1"
 TOP_KEYS = {"contract", "art", "inks", "underbase"}
@@ -39,7 +40,7 @@ class PrintInput:
         self.path = resolve(rel, var_dir)
         if not self.path: raise SpecError(f"{where}: file not found (path is relative to the variant yaml or the repo root)")
         try:
-            d = json.load(open(self.path))
+            with open(self.path) as fh: d = json.load(fh)
         except ValueError as e:
             raise SpecError(f"{where}: not valid JSON ({e})")
         if not isinstance(d, dict): raise SpecError(f"{where}: must be a JSON object (docs/print-page-input.md)")
@@ -184,7 +185,7 @@ def _missing(o, x, y, w, h, label):
 # ---------------------------------------------------------------------------------------------- page
 def page(spec, d, P):
     pi = d.print_data(); ch = spec.chart; sz = ch.base; back = d.view == "back"; ref = "CB" if back else "CF"
-    bhex = P.body_hex(spec)
+    bhex = body_hex(spec)
     o = P.H(spec, f"{d.print_code} · {d.name.upper()} — SCREEN PRINT FILE",
             f"{d.view.capitalize()} · placement from the {ref} neck seam, ink screens, process and the art files for page {d.code}. "
             f"Print from the human-edited final only.", d.print_code)

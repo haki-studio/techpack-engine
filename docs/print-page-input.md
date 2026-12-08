@@ -64,8 +64,11 @@ Any other key is refused (`SpecError`), so a PLM-side typo is caught at build ti
 - **Ink screens**: one row per screen (underbase first if any), swatch, Pantone, solid / halftone, separation thumbnail.
 - **Process**: halftone, mesh, underbase, print order, films, sampling — defaults from `engine/family/methods.yaml`
   (`screen` method, `page: print` fields), picked by the family's knit (waffle: 35-45 LPI, "test on fabric") and the
-  body colour. All amber until a variant confirms them in its `spec:` block. The D page's halftone / mesh / underbase /
-  separations / art-file lines then point to the P page, so the two pages never disagree.
+  body colour. All amber until a variant confirms them in its `spec:` block, under either key: the D-page key
+  (`halftone`, `mesh`, `underbase`, `separations`, `pantones`, `art_file`) or the print key it feeds (`print_halftone`,
+  `print_mesh`, `print_underbase`, `print_screens` ← separations + pantones, `print_films` ← art_file; also
+  `print_order`, `print_sampling`). A value given under the D-page key is printed on the P page as given (not amber);
+  the D page's line always says "on page P<n> (print page)", so the two pages can never show two values.
 - The sampling line: "Placement test print, then screen strike-off on real waffle before full sample" (waffle families;
   other knits say "on the real body fabric").
 - **Art files**: BOTH files by name — the AI original (design history only) and the human-edited final (production art)

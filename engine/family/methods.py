@@ -94,30 +94,34 @@ class Decoration:
             knit = str(val((self.spec.tree.get("blank") or {}).get("knit"), "")).lower()
             txt = next((v for k, v in fd["by_knit"].items() if k.lower() in knit), txt)
         if fd.get("by_body"):
-            from .tee_pages import body_hex, dark          # body colour -> dark / light (same rule as the flats)
+            from .colour import body_hex, dark             # body colour -> dark / light (same rule as the flats)
             txt = fd["by_body"].get("dark" if dark(body_hex(self.spec)) else "light", txt)
         return str(txt)
 
     def fields(self, page="decoration"):
         """[(label, V)] — the method's spec block for one page ("decoration" = the D page, "print" = the P page).
         Defaults are proposed; variant `spec:` entries override. Print-page lines appear only when the variant asks for
-        the print page; then the D-page lines they replace point to it (so the two pages never disagree)."""
+        the print page; then every D-page line they replace points to it, and a value the variant gave for that D key
+        (spec: {halftone: ..}) is printed on the P page instead, so the two pages can never show two values."""
         if page not in self._fields:
             from . import factory_profile
-            replaced = set()
+            feeds = {}                                  # print_* key -> the D keys it replaces
             if self.print_input is not None:
-                for fd in self.mdef["fields"].values():
-                    if fd.get("page") == "print": replaced.update(fd.get("replaces") or [])
+                for k, fd in self.mdef["fields"].items():
+                    if fd.get("page") == "print": feeds[k] = list(fd.get("replaces") or [])
+            replaced = {r for rs in feeds.values() for r in rs}
             out = []
             for k, fd in self.mdef["fields"].items():
                 if (fd.get("page") or "decoration") != page: continue
                 if page == "print" and self.print_input is None: continue
-                if page == "decoration" and k in replaced and k not in self.spec_over:
+                if page == "decoration" and k in replaced:
                     out.append((fd["label"], V(f"on page {self.print_code} (print page)", path=f"decorations[{self.i}].spec.{k}")))
                     continue
-                if k in self.spec_over:
-                    v = self.spec_over[k]
-                    if not isinstance(v, V): v = V(v)
+                given = [k] if k in self.spec_over else [r for r in feeds.get(k, []) if r in self.spec_over]
+                if given:
+                    vs = [x if isinstance(x, V) else V(x) for x in (self.spec_over[g] for g in given)]
+                    v = vs[0] if len(vs) == 1 else V("; ".join(str(x.v) for x in vs), any(x.proposed for x in vs),
+                                                     None, None, vs[0].path)
                 else:
                     txt = self._default(fd).replace("{needles}", str(factory_profile().get("needles", "?")))
                     v = V(txt, True, None, "method default (engine/family/methods.yaml)", f"decorations[{self.i}].spec.{k}")
