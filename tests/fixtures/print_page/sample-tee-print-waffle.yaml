@@ -1,0 +1,32 @@
+# SAMPLE tee on a WAFFLE blank (overrides blank.knit) so page P1 shows the waffle wording. Same art. SAMPLE tee with the screen-print page (P1). Synthetic art (make_sample_art.py) — not a Haki product.
+# Build: python3 scripts/family_build.py --family families/tee tests/fixtures/print_page/sample-tee-print.yaml
+slug: sample-tee-print-waffle
+name: Sample Print Tee (waffle)
+style: {proposed: "HAKI-TEE-SAMPLE-PRINT"}
+rev: Rev A
+body:
+  colour: Black
+  hex: "#1C1C1C"
+  pantone: {proposed: "19-4005 TCX Stretch Limo (black)"}
+  wash: "garment washed (as every tee)"
+decorations:
+  - name: Chest emblem
+    method: screen
+    view: front
+    centre_from_cf_cm: 0
+    top_below_neck_cm: {proposed: 7}
+    width_cm: 26
+    height_cm: 22
+    artwork:
+      file: art/sample_final.png
+      label: "sample art (synthetic) — production art is the human-edited final named on page P1"
+    colours:
+      - {name: "Bone", pantone: "11-0105 TCX Antique White"}
+      - {name: "Rust (halftone)", pantone: {proposed: "match to the final art"}}
+      - {name: "Sage", pantone: {proposed: "match to the final art"}}
+    print_page: sample-print.json
+overrides:
+  blank:
+    knit: {proposed: "waffle knit (sample override; a real waffle top uses the thermal family)"}
+revisions:
+  - {rev: Rev A, date: 8 Dec 2026, change: "Sample pack for the screen-print page (techpack-knit-print M2)."}

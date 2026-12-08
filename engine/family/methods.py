@@ -48,7 +48,13 @@ class Decoration:
         if unknown:
             raise SpecError(f"{p} ({self.name}): spec field(s) {sorted(unknown)} not defined for method '{m}' "
                             f"(fields: {', '.join(self.mdef['fields'])})")
-        self._fields = None
+        self._fields = {}
+        pp = d.get("print_page")                       # print-page input json (docs/print-page-input.md); None = no P page
+        self.print_input = val(pp) if pp is not None else None
+        if self.print_input is not None and not any(fd.get("page") == "print" for fd in self.mdef["fields"].values()):
+            raise SpecError(f"{p} ({self.name}): print_page: is only for a method with a print page "
+                            f"(screen); method '{m}' has none")
+        self._print = None
 
     @property
     def stub(self): return bool(self.mdef.get("stub"))
@@ -76,24 +82,67 @@ class Decoration:
         return any(is_prop(self.per_size(x, s)) for x in (self.cx, self.top, self.w, self.h) for s in self.spec.sizes
                    if not (isinstance(x, dict) and s not in x))
 
-    def fields(self):
-        """[(label, V)] — the method's spec block; defaults are proposed, variant `spec:` entries override"""
-        if self._fields is None:
+    @property
+    def print_code(self):
+        """page code of this decoration's print page (D1 -> P1); None when the variant does not ask for one"""
+        return f"P{self.code[1:]}" if self.print_input is not None else None
+
+    def _default(self, fd):
+        """a field's default text: by_knit (family blank.knit) / by_body (dark / light body) pick it when they match"""
+        txt = fd["default"]
+        if fd.get("by_knit"):
+            knit = str(val((self.spec.tree.get("blank") or {}).get("knit"), "")).lower()
+            txt = next((v for k, v in fd["by_knit"].items() if k.lower() in knit), txt)
+        if fd.get("by_body"):
+            from .colour import body_hex, dark             # body colour -> dark / light (same rule as the flats)
+            txt = fd["by_body"].get("dark" if dark(body_hex(self.spec)) else "light", txt)
+        return str(txt)
+
+    def fields(self, page="decoration"):
+        """[(label, V)] — the method's spec block for one page ("decoration" = the D page, "print" = the P page).
+        Defaults are proposed; variant `spec:` entries override. Print-page lines appear only when the variant asks for
+        the print page; then every D-page line they replace points to it, and a value the variant gave for that D key
+        (spec: {halftone: ..}) is printed on the P page instead, so the two pages can never show two values."""
+        if page not in self._fields:
             from . import factory_profile
+            feeds = {}                                  # print_* key -> the D keys it replaces
+            if self.print_input is not None:
+                for k, fd in self.mdef["fields"].items():
+                    if fd.get("page") == "print": feeds[k] = list(fd.get("replaces") or [])
+            replaced = {r for rs in feeds.values() for r in rs}
             out = []
             for k, fd in self.mdef["fields"].items():
-                if k in self.spec_over:
-                    v = self.spec_over[k]
-                    if not isinstance(v, V): v = V(v)
+                if (fd.get("page") or "decoration") != page: continue
+                if page == "print" and self.print_input is None: continue
+                if page == "decoration" and k in replaced:
+                    out.append((fd["label"], V(f"on page {self.print_code} (print page)", path=f"decorations[{self.i}].spec.{k}")))
+                    continue
+                given = [k] if k in self.spec_over else [r for r in feeds.get(k, []) if r in self.spec_over]
+                if given:
+                    vs = [x if isinstance(x, V) else V(x) for x in (self.spec_over[g] for g in given)]
+                    v = vs[0] if len(vs) == 1 else V("; ".join(str(x.v) for x in vs), any(x.proposed for x in vs),
+                                                     None, None, vs[0].path)
                 else:
-                    txt = str(fd["default"]).replace("{needles}", str(factory_profile().get("needles", "?")))
+                    txt = self._default(fd).replace("{needles}", str(factory_profile().get("needles", "?")))
                     v = V(txt, True, None, "method default (engine/family/methods.yaml)", f"decorations[{self.i}].spec.{k}")
                 out.append((fd["label"], v))
-            self._fields = out
-        return self._fields
+            self._fields[page] = out
+        return self._fields[page]
 
     def method_fields_proposed(self):
-        return [v for _, v in self.fields() if v.proposed]
+        return [v for pg in ("decoration", "print") for _, v in self.fields(pg) if v.proposed]
+
+    def print_data(self):
+        """the loaded print-page input (engine/family/print_page.PrintInput), or None"""
+        if self.print_input is None: return None
+        if self._print is None:
+            from .print_page import PrintInput
+            self._print = PrintInput(self.print_input, self.spec.var_dir, self)
+        return self._print
+
+    def print_proposed(self):
+        pi = self.print_data()
+        return pi.proposed() if pi else []
 
     def art_path(self):
         return resolve(val(self.art.get("file")), self.spec.var_dir) if self.art else None
