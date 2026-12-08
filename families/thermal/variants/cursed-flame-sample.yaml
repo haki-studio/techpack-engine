@@ -19,15 +19,18 @@ decorations:
     top_below_neck_cm: {proposed: 7}
     width_cm: {proposed: 28, note: "art size not set; 28 cm wide on every size"}
     height_cm: {proposed: 32}
+    artwork:   # PLACEHOLDER until the real flame file lands (synthetic print-page fixture art, stamped PLACEHOLDER)
+      file: print/cursed-flame/art/PLACEHOLDER_flame_final.png
+      label: "PLACEHOLDER art (synthetic, not the flame): the 2C print is approved, only the flame shape changes; the real human-edited flame file replaces it before the factory gets this pack"
     colours:
       - {name: "Ink 1", pantone: {proposed: "from the separated, human-edited art file"}}
       - {name: "Ink 2", pantone: {proposed: "from the separated, human-edited art file"}}
       - {name: "Ink 3", pantone: {proposed: "from the separated, human-edited art file"}}
-    spec:   # overrides of the screen-print method defaults (engine/family/methods.yaml) for a waffle body
-      separations: {proposed: "3 spot inks + halftone from the human-edited art; separations by the factory or Haki's separator"}
-      underbase: {proposed: "black body: white underbase under every ink, or discharge base; factory to advise for waffle"}
-      halftone: {proposed: "35-45 lpi on waffle (coarser than jersey: the cells break fine dots); test on the fabric first (BRIEF §2c)"}
+    # no spec: overrides: halftone / mesh / underbase / separations come from the waffle defaults on P1 (methods.yaml
+    # by_knit), and D1 points to P1 for them, so the two pages never disagree
+    print_page: print/cursed-flame/cursed-flame.json   # P1 screen print file; art + separations are PLACEHOLDERS until the real flame file lands
     notes:
+      - "PRINT FILE: the art and separations on P1 are PLACEHOLDERS (synthetic). The 2C print is approved and only the flame shape changes; Haki sends the human-edited flame file + separations before production."
       - "Before the full sample: a placement test print, then one screen strike-off on the real waffle fabric (BRIEF §3)."
 revisions:
   - {rev: Rev A, date: 8 Dec 2026, change: "Sample pack on the thermal family block; art placeholder until the edited art is uploaded."}

@@ -1,7 +1,7 @@
 """Thermal family: crew-neck waffle-knit long sleeve (families/thermal/family.yaml + variants/*.yaml).
 
-Kept inside families/thermal/ so it lands without touching engine/ (engine/family/build.py and Spec.flat only know the
-tee today). It reuses the engine's loader, rev gate, supplier gate and the tee page functions, and adds:
+engine/family/build.py dispatches `family: thermal` here (page_set -> pages(), Spec.flat -> ThermalFlat, build -> ThermalSpec),
+so scripts/family_build.py builds a thermal variant like a tee. It reuses the engine's loader, rev gate, supplier gate and the tee page functions, and adds:
 
   ThermalFlat   the tee block geometry with a SET-IN long sleeve; the cuff + hem rib heights are chart Q + R
   K1            fabric + rib spec (waffle blank, neck / cuff / hem rib, fabric tests)
@@ -10,11 +10,9 @@ tee today). It reuses the engine's loader, rev gate, supplier gate and the tee p
   T5            a knit-top bill of materials (one rib row per rib trim)
 
 Every number on a page is read from family.yaml / the variant / the chart; proposed values print amber.
-When engine/family/build.py learns `family: thermal` (page_set + Spec.flat dispatch) this module is what it calls.
-
   build(variant_path) -> dict(spec, pdf, pages, out, rev_gate, supplier)     (same shape as engine family.build.build)
 """
-import io, os, re, sys
+import os, re, sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -22,12 +20,10 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 ENGINE = os.path.join(ROOT, "engine")
 if ENGINE not in sys.path: sys.path.insert(0, ENGINE)
 
-import cairosvg                                                   # noqa: E402
-from pypdf import PdfReader, PdfWriter                            # noqa: E402
 from family.spec import Spec, SpecError, V, val, is_prop          # noqa: E402
 from family.tee_block import TeeFlat                              # noqa: E402
 from family import tee_pages as TP                                # noqa: E402
-from family.build import rev_gate, shrink                         # noqa: E402
+from family import print_page                                     # noqa: E402
 from family.draw import PROP, ALT, GUIDE, para, vpara, wrap, badge  # noqa: E402
 from sheet import t, doc, SW, SH, INK, MUTED                      # noqa: E402
 
@@ -95,10 +91,7 @@ class ThermalSpec(Spec):
         if m: return f"quality.{m.group(1)} defect {int(m.group(2)) + 1}"
         return p
 
-    def flat(self, size):
-        cache = self.__dict__.setdefault("_flats", {})
-        if size not in cache: cache[size] = ThermalFlat(self, size)
-        return cache[size]
+    # flat(size): engine Spec.flat dispatches family: thermal to ThermalFlat
 
 
 # ----------------------------------------------------------------------------- tee-page text that names the tee
@@ -207,6 +200,21 @@ STITCH_POS = {   # stitch_schedule pos -> anchor on the front flat (function of 
     "label": lambda fl: (-fl.bottom2 + 10, fl.L - 120),
 }
 
+AREA_POS = {     # T4 construction areas the tee anchors (tee_pages.AREA_POS) do not cover; thermal only
+    "cuff": lambda fl: tuple((np.array(fl.cuff_out) + np.array(fl.cuff_in)) / 2 - fl.u * fl.sl_hem_h * 0.5),
+}
+
+
+def p_construction(spec):
+    """the tee T4 plus a numbered badge on each thermal-only area (the cuff rib); engine AREA_POS is untouched"""
+    o = TP.p_construction(spec); ch = spec.chart; fl = spec.flat(ch.base)
+    M = TP.place_flat([], spec, ch.base, False, 12, 30, 100, 120, decos=False)   # same map as the tee T4 drew with
+    for i, c in enumerate(spec.tree.get("construction") or [], 1):
+        a = str(val(c["area"])).lower()
+        if a in AREA_POS and a not in TP.AREA_POS:
+            X, Y = M.P(AREA_POS[a](fl)); o.append(badge(X, Y, i, 2.0, 1.7))
+    return o
+
 
 def p_stitches(spec):
     fam = spec.tree; ch = spec.chart; fl = spec.flat(ch.base)
@@ -307,9 +315,13 @@ def p_bom(spec):
 # ----------------------------------------------------------------------------- page set + build
 def pages(spec):
     """[(code, title, [svg])] in pack order: the tee pages + K1 fabric/rib, K2 stitches, Q1 AQL"""
-    deco = [(d.code, f"{d.name} — {d.label}", lambda d=d: [TP.p_decoration(spec, d)]) for d in spec.decorations]
+    deco = []
+    for d in spec.decorations:
+        deco.append((d.code, f"{d.name} — {d.label}", lambda d=d: [TP.p_decoration(spec, d)]))
+        if d.print_code:                                 # the screen print file (P page), when the variant asks for it
+            deco.append((d.print_code, f"{d.name} — screen print file", lambda d=d: [print_page.page(spec, d, TP)]))
     plan = [("T1", "Cover + summary", None), ("T2", "Flat sketch + POMs", lambda: [TP.p_flats(spec)]),
-            ("T3", "Points of measure + grading", lambda: [p_pom(spec)]), ("T4", "Construction", lambda: [TP.p_construction(spec)]),
+            ("T3", "Points of measure + grading", lambda: [p_pom(spec)]), ("T4", "Construction", lambda: [p_construction(spec)]),
             ("K1", "Fabric + rib", lambda: [p_fabric(spec)]), ("K2", "Seams + stitch types (ISO 4915)", lambda: [p_stitches(spec)]),
             ("T5", "Bill of materials", lambda: [p_bom(spec)]), ("T6", "Labels + trims placement", lambda: [TP.p_labels(spec)])] + deco + \
            [("T7", "Colourway", lambda: [TP.p_colourway(spec)]), ("T8", "Packing", lambda: [TP.p_packing(spec)]),
@@ -323,34 +335,15 @@ def pages(spec):
     return out
 
 
-def build(variant_path, out_root=None, png=True, family_dir=HERE):
-    spec = ThermalSpec(family_dir, variant_path)
-    revs = rev_gate(spec)                                # rev log must agree with the chart before any page is drawn
-    import supplier_gate as SG
-    sg_rows, sg_flags = TP.supplier_report(spec)         # a colour count over the supplier's max stops the build
-    bad = [r["text"] for r in sg_rows if r["status"] == SG.FAIL]
-    if bad: raise SpecError("colour count over the supplier's max:\n  " + "\n  ".join(bad))
-    out = os.path.join(out_root or os.path.join(family_dir, "out"), spec.slug)
-    os.makedirs(os.path.join(out, "pages"), exist_ok=True)
-    if png:                                               # a shorter pack must not leave last build's pages behind
-        for old in os.listdir(os.path.join(out, "pages")):
-            if old.endswith(".png"): os.remove(os.path.join(out, "pages", old))
-    w = PdfWriter(); listing = []
-    for code, title, svgs in pages(spec):
-        for i, svg in enumerate(svgs):
-            name = code if len(svgs) == 1 else f"{code}_{i + 1}"
-            buf = io.BytesIO(); cairosvg.svg2pdf(bytestring=svg.encode(), write_to=buf)
-            w.append(PdfReader(io.BytesIO(buf.getvalue())))
-            p = None
-            if png:
-                p = os.path.join(out, "pages", f"{name}.png")
-                cairosvg.svg2png(bytestring=svg.encode(), write_to=p, output_width=2400)
-            listing.append((name, title, p))
-    rev = str(val(spec.var.get("rev"), "RevA")).replace(" ", "")
-    raw = os.path.join(out, f"{spec.slug}_techpack_{rev}_raw.pdf"); final = os.path.join(out, f"{spec.slug}_techpack_{rev}.pdf")
-    with open(raw, "wb") as fh: w.write(fh)
-    shrink(raw, final); os.remove(raw)
-    return dict(spec=spec, pdf=final, pages=listing, out=out, rev_gate=revs, supplier=(sg_rows, sg_flags))
+def build(variant_path, out_root=None, png=True, family_dir=HERE, **kw):
+    """the engine build (engine/family/build.py dispatches family: thermal here for page_set + Spec.flat), after
+    clearing last build's PNGs so a shorter pack leaves none behind"""
+    from family import build as B
+    if png:
+        pdir = os.path.join(out_root or os.path.join(family_dir, "out"), ThermalSpec(family_dir, variant_path).slug, "pages")
+        for old in (os.listdir(pdir) if os.path.isdir(pdir) else []):
+            if old.endswith(".png"): os.remove(os.path.join(pdir, old))
+    return B.build(variant_path, out_root=out_root, png=png, family_dir=family_dir, **kw)
 
 
 def main(argv=None):

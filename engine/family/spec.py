@@ -264,13 +264,16 @@ class Spec:
             if d.print_input: d.print_data()
 
     def flat(self, size):
-        """the family's block geometry for one size (cached); the family key picks the block (tee -> TeeFlat)"""
+        """the family's block geometry for one size (cached); the family key picks the block (tee -> TeeFlat, thermal -> ThermalFlat)"""
         cache = self.__dict__.setdefault("_flats", {})
         if size not in cache:
             fam = val(self.tree.get("family"))
             if fam == "tee":
                 from .tee_block import TeeFlat
                 cache[size] = TeeFlat(self, size)
+            elif fam == "thermal":                       # families/thermal/thermal_family.py (set-in long sleeve)
+                from .build import thermal_module
+                cache[size] = thermal_module().ThermalFlat(self, size)
             else:
                 raise SpecError(f"family '{fam}' has no block yet (engine/family: add one, see docs/FAMILIES.md)")
         return cache[size]

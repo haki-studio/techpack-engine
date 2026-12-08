@@ -1,0 +1,13 @@
+{
+  "contract": "haki-print-page/1",
+  "art": {
+    "original": "art/PLACEHOLDER_flame_ai_original.png",
+    "final": "art/PLACEHOLDER_flame_final.png"
+  },
+  "inks": [
+    {"name": "Ink 1 (PLACEHOLDER)", "hex": "#EDE6D6", "separation": "sep/1_ink1_PLACEHOLDER.png", "halftone": false},
+    {"name": "Ink 2 (PLACEHOLDER)", "hex": "#B5532F", "separation": "sep/2_ink2_PLACEHOLDER.png", "halftone": true},
+    {"name": "Ink 3 (PLACEHOLDER)", "hex": "#8E9B7A", "separation": "sep/3_ink3_PLACEHOLDER.png"}
+  ],
+  "underbase": "sep/0_underbase_PLACEHOLDER.png"
+}
