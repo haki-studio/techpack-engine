@@ -1,0 +1,13 @@
+{
+  "contract": "haki-print-page/1",
+  "art": {
+    "original": "art/sample_ai_original.png",
+    "final": "art/sample_final.png"
+  },
+  "inks": [
+    {"name": "Bone", "pantone": "11-0105 TCX Antique White", "hex": "#EDE6D6", "separation": "sep/1_bone.png", "halftone": false},
+    {"name": "Rust", "hex": "#B5532F", "separation": "sep/2_rust.png", "halftone": true},
+    {"name": "Sage", "hex": "#8E9B7A", "separation": "sep/3_sage.png"}
+  ],
+  "underbase": "sep/0_underbase.png"
+}

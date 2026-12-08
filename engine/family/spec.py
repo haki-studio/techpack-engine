@@ -260,6 +260,8 @@ class Spec:
         self.methods = methods or MT.load()
         self.decorations = [MT.Decoration(d, i, self) for i, d in enumerate(self.var["decorations"])]
         self.var_dir = os.path.dirname(os.path.abspath(variant_path)) if isinstance(variant_path, str) else family_dir
+        for d in self.decorations:                       # a bad print-page json fails at load, not mid-render
+            if d.print_input: d.print_data()
 
     def flat(self, size):
         """the family's block geometry for one size (cached); the family key picks the block (tee -> TeeFlat)"""
@@ -299,6 +301,7 @@ class Spec:
         for v in self.chart.derived_cells(): walk(v)        # chart cells derived from the recorded deltas
         for d in self.decorations:
             for v in d.method_fields_proposed(): walk(v)
+            for v in d.print_proposed(): walk(v)             # print-page input (only when the variant asks for a P page)
         return out
 
 
