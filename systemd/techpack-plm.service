@@ -1,0 +1,25 @@
+# PLM "Make tech pack" worker: one tick (scripts/plm_jobs.py). Started by techpack-plm.timer every 5 min.
+# NOT installed by the PR. Install on hakibox (user units), after review:
+#   cp systemd/techpack-plm.{service,timer} ~/.config/systemd/user/   # then fix the engine paths below
+#   systemctl --user daemon-reload && systemctl --user enable --now techpack-plm.timer
+# Config: ~/.config/haki/techpack-plm.env (mode 600), see the plm_jobs.py docstring. The secret never sits here.
+[Unit]
+Description=Tech-pack engine: build PLM "Make tech pack" requests (one tick)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# the engine checkout on the box (edit on install)
+WorkingDirectory=%h/techpack-engine
+ExecStart=/usr/bin/python3 %h/techpack-engine/scripts/plm_jobs.py tick
+# Production runs may start model (Claude builder session) builds; a manual `plm_jobs.py tick` defaults to off.
+Environment=USE_ANTHROPIC_API=true
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+# dispatch.sh starts `claude --bg` sessions that must outlive this oneshot tick
+KillMode=process
+# a family build is minutes; the tick never waits on a model build
+TimeoutStartSec=45min
+Nice=10
+# heavy.sh's slot locks live in /tmp: keep the shared /tmp
+PrivateTmp=no

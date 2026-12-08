@@ -1,0 +1,15 @@
+# Every 5 min (the PLM button promises "the box picks it up within ~5 min").
+# Minute rule (schedule-a-recurring-job): OnUnitActiveSec counts from the last start, not the wall clock, so the
+# ticks do not pile onto :00/:05 with the cron jobs; RandomizedDelaySec spreads them.
+[Unit]
+Description=Tech-pack engine: PLM "Make tech pack" worker every 5 min
+
+[Timer]
+OnBootSec=4min
+OnUnitActiveSec=5min
+RandomizedDelaySec=30s
+AccuracySec=30s
+Unit=techpack-plm.service
+
+[Install]
+WantedBy=timers.target
