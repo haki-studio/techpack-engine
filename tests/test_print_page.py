@@ -91,7 +91,9 @@ def test_empty_inks_give_three_proposed_spot_colours_on_f1():
     p1 = words(svgs(sp)["P1"])
     for n in (1, 2, 3): assert f"Spot colour {n}" in p1
     labels = {lab for _, lab, _ in TP.open_items(sp)}
-    for n in (1, 2, 3): assert f"P1 Chest emblem — ink {n} — spot colour (not separated yet)" in labels
+    for n in (1, 2, 3):
+        assert f"P1 Chest emblem — ink {n} — spot colour (not separated yet)" in labels
+        assert f"P1 Chest emblem — ink {n} Pantone" in labels
 
 
 @pytest.mark.parametrize("var", [SAMPLE, WAFFLE])
