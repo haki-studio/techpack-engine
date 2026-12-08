@@ -34,3 +34,13 @@ Brief: HakiCode/missions/techpack-knit-print/BRIEF-M2-print-page.md. Branch `pri
 ## Pending / later
 - Wire the thermal family's screen decorations to `print_page:` once that PR lands (no code needed).
 - Real Pantone / mesh / LPI values from the printer replace the amber ones when Mandy's printer answers.
+
+## Review round 1 (REVIEW: CHANGES on 0117303)
+- BLOCKING fixed (option b): with `print_page:` set, a D key the P page replaces (halftone, mesh, underbase,
+  separations, pantones, art_file) given in `spec:` now feeds the matching print_* field. P shows it as given (amber only
+  if the variant marked it proposed); the D line always says "on page P1". Before, D printed "65 LPI confirmed" while P
+  printed the amber 45-55 LPI default. Tests: 65 LPI case (only one LPI number in the whole pack) + one per replaced key
+  + proposed stays amber + no-print-page case unchanged. Prove-the-guard: old D rule back = 7 red; P feed removed = 8
+  red; proposed flag dropped = 1 red; restored = green.
+- body_hex / dark / COLOUR_HEX moved to family-neutral `engine/family/colour.py` (tee_pages re-exports them) for the
+  thermal family. json.load now in a with block. Tee packs still byte-identical (34 page hashes vs c335fb8).

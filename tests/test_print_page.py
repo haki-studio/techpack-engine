@@ -158,3 +158,53 @@ def test_sample_builds_a_full_pack_with_the_p_page_after_d():
     assert codes.index("P1") == codes.index("D1") + 1
     from pypdf import PdfReader
     assert len(PdfReader(r["pdf"]).pages) == len(codes)
+
+
+# ----------------------------------------------------------------------------- D and P never disagree (review #72)
+def _with_spec(spec_block):
+    return _copy_fixture(mut_var=lambda v: v["decorations"][0].update(spec=spec_block))
+
+
+def _rows(sv, label):
+    """value text of every row with this label on a page (the label cell and its value are the next <text>s)"""
+    texts = [s for _, s in TEXT.findall(sv)]
+    return [texts[i + 1] for i, s in enumerate(texts[:-1]) if s == label]
+
+
+def test_confirmed_halftone_moves_to_the_p_page_and_no_lpi_number_appears_twice():
+    sp = Spec(FAM, _with_spec({"halftone": "65 LPI confirmed"})); allsvg = svgs(sp)
+    p1, d1 = words(allsvg["P1"]), words(allsvg["D1"])
+    assert "65 LPI confirmed" in p1 and "45-55 LPI" not in p1
+    assert "65 LPI confirmed" not in d1 and "on page P1 (print page)" in " ".join(_rows(allsvg["D1"], "Halftone"))
+    pack = " ".join(words(s) for s in allsvg.values())
+    assert sorted(set(re.findall(r"\d+(?:-\d+)? LPI", pack))) == ["65 LPI"]
+    v = dict(sp.decorations[0].fields("print"))["Halftone"]
+    assert not v.proposed                                                  # given by Haki: not amber, not on F1
+    assert "print process" not in " ".join(l for _, l, _ in TP.open_items(sp) if "Halftone" in l)
+
+
+@pytest.mark.parametrize("key,label", [("halftone", "Halftone"), ("mesh", "Mesh"), ("underbase", "Underbase"),
+                                       ("separations", "Screens"), ("pantones", "Screens"), ("art_file", "Films")])
+def test_every_replaced_d_key_feeds_its_print_field(key, label):
+    given = f"CONFIRMED-{key}-value"
+    sp = Spec(FAM, _with_spec({key: given})); allsvg = svgs(sp)
+    assert given in words(allsvg["P1"]) and given not in words(allsvg["D1"]), key
+    d = sp.decorations[0]
+    dlabel = next(fd["label"] for k, fd in d.mdef["fields"].items() if k == key)
+    assert dict(d.fields())[dlabel].text(tag=False) == "on page P1 (print page)"
+    pv = dict(d.fields("print"))[label]
+    assert given in pv.text(tag=False) and not pv.proposed
+
+
+def test_a_proposed_spec_value_stays_amber_on_the_p_page():
+    sp = Spec(FAM, _with_spec({"mesh": {"proposed": "Mandy's printer: 120 mesh"}}))
+    pv = dict(sp.decorations[0].fields("print"))["Mesh"]
+    assert pv.proposed and "120 mesh" in pv.text(tag=False)
+
+
+def test_without_print_page_a_confirmed_halftone_stays_on_the_d_page():
+    var = yaml.safe_load(open(ALA)); var["decorations"][0]["spec"] = {"halftone": "65 LPI confirmed"}
+    p = os.path.join(tempfile.mkdtemp(), "a.yaml"); yaml.safe_dump(var, open(p, "w"), allow_unicode=True)
+    sp = Spec(FAM, p)
+    assert dict(sp.decorations[0].fields())["Halftone"].text(tag=False) == "65 LPI confirmed"
+    assert "P1" not in svgs(sp)

@@ -12,8 +12,7 @@ from .spec import V, TAG, val, is_prop, fmt_in, MM_PER
 from .draw import PROP, ALT, GUIDE, vt, wrap, para, vpara, path_d, poly_d, dim, badge, ok_text
 from . import factory_profile, print_page
 
-COLOUR_HEX = {"white": "#FCFCFA", "black": "#1C1C1C", "charcoal": "#3A3A3C", "navy": "#1F2A44", "green": "#3B4A35",
-              "maroon": "#5A1F28", "sand": "#CDBB9A", "grey": "#9A9A9A"}
+from .colour import COLOUR_HEX, body_hex, dark      # family-neutral (thermal uses them too); re-exported here
 
 
 # ----------------------------------------------------------------------------- helpers
@@ -25,16 +24,6 @@ def foot(spec):
 def H(spec, title, sub, page):
     SHT.FOOT = foot(spec)
     return SHT.header(title, sub, page)
-
-
-def body_hex(spec):
-    b = spec.var["body"]
-    return val(b.get("hex")) or COLOUR_HEX.get(str(val(b.get("colour"))).lower(), "#FFFFFF")
-
-
-def dark(hexc):
-    h = hexc.lstrip("#"); r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
-    return 0.299 * r + 0.587 * g + 0.114 * b < 110
 
 
 def cm_in(mm):
