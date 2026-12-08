@@ -13,6 +13,9 @@ One run = one tick (systemd/techpack-plm.timer starts it every 5 min):
        * anything else goes the /techpack way: its own build worktree .claude/worktrees/tp-<slug>, the request's
          inputs in inbox/<slug>/, intake.py apply, projects/<slug>/plm.json (the PLM link), then
          scripts/dispatch.sh build <slug> (a background Claude builder session). Later ticks watch the board.
+  Every call after the claim echoes the claim's `attempt`. A 409 means another run took the request over (PLM
+  re-queued a silent claim): this box stops that build at once and never retries it. Progress is PLM's heartbeat,
+  so a build in flight re-reports at least every 30 min (HEARTBEAT_S = 25 min, ticks 5 min apart).
   3. anything that goes wrong after a claim calls `fail` with the error, once. A failed request is never retried
      here; a new press of "Make tech pack" in PLM queues it again.
 
@@ -71,6 +74,7 @@ UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 REV_RE = re.compile(r"(?:^|[^A-Za-z])Rev\s*([A-Z])(\d*)(?![A-Za-z])")
 PROPOSED_RE = re.compile(r"(\d+) values? still \[proposed")
 MAX_DELIVER_TRIES = 3
+HEARTBEAT_S = 25 * 60   # progress is PLM's heartbeat: resend at least every 30 min (ticks are 5 min apart)
 GARMENTS = [  # product-name word -> intake garment (a hat still needs a catalogue style, LESSONS H1)
     (r"\b(t-?shirt|tee)s?\b", "tee"), (r"\bhood(ie|ed)\b", "hoodie"), (r"\b(jacket|coat|bomber)\b", "jacket"),
     (r"\b(jeans?|pants|trousers|shorts)\b", "pants"), (r"\b(sweater|knit|cardigan|jumper)\b", "sweater"),
@@ -200,21 +204,27 @@ class Client:
     def claim(self, worker):
         return self.post({"action": "claim", "worker": worker}).get("job")
 
-    def progress(self, rid, **fields):
-        return self.post({"action": "progress", "id": rid, **{k: v for k, v in fields.items() if v is not None}})
+    # every call after the claim echoes the claim's attempt: PLM answers 409 when another run has taken the request
+    @staticmethod
+    def _body(action, rid, attempt, **fields):
+        body = {"action": action, "id": rid}
+        if attempt is not None:
+            body["attempt"] = attempt
+        body.update({k: v for k, v in fields.items() if v is not None})
+        return body
 
-    def upload_url(self, rid, kind, filename):
-        return self.post({"action": "upload_url", "id": rid, "kind": kind, "filename": filename})
+    def progress(self, rid, attempt=None, **fields):
+        return self.post(self._body("progress", rid, attempt, **fields))
 
-    def complete(self, rid, revision, summary=None, reference=None, open_questions=None, cost_usd=None):
-        body = {"action": "complete", "id": rid, "revision": revision}
-        for k, v in (("summary", summary), ("reference", reference), ("open_questions", open_questions), ("cost_usd", cost_usd)):
-            if v is not None:
-                body[k] = v
-        return self.post(body)
+    def upload_url(self, rid, kind, filename, attempt=None):
+        return self.post(self._body("upload_url", rid, attempt, kind=kind, filename=filename))
 
-    def fail(self, rid, error):
-        return self.post({"action": "fail", "id": rid, "error": error[:4000]})
+    def complete(self, rid, revision, summary=None, reference=None, open_questions=None, cost_usd=None, attempt=None):
+        return self.post(self._body("complete", rid, attempt, revision=revision, summary=summary, reference=reference,
+                                    open_questions=open_questions, cost_usd=cost_usd))
+
+    def fail(self, rid, error, attempt=None):
+        return self.post(self._body("fail", rid, attempt, error=error[:4000]))
 
     def put_file(self, signed_url, path, timeout=600):
         """PUT the file to the signed upload link (a credential itself: never logged; no redirect followed)."""
@@ -440,9 +450,9 @@ class Worker:
         error = (error or "failed").strip()[:4000]
         self.say(f"FAIL {rec['id']} {rec.get('slug', '?')}: {_tail(error, 300)}")
         try:
-            self.client.fail(rec["id"], error)
+            self.client.fail(rec["id"], error, attempt=rec.get("attempt"))
         except ApiError as e:
-            if e.status in (404, 409):      # PLM no longer has it as ours: nothing to tell it
+            if e.status in (404, 409):      # PLM no longer has it as ours (another run took over): stop, never retry
                 self.finish(rec, "failed-unsent", f"{error} | {e}")
                 self.res["failed"] += 1
                 return
@@ -454,20 +464,25 @@ class Worker:
         self.res["failed"] += 1
 
     def progress(self, rec, stage=None, text=None, open_questions=None, blocked=None):
+        """-> False when PLM says the request is no longer this run's (409/404): the caller stops the build.
+        An unchanged report is resent only as the heartbeat (HEARTBEAT_S after the last one)."""
         sig = [stage, text, open_questions, blocked]
-        if rec.get("last_progress") == sig:
+        last_at = rec.get("last_progress_at")
+        due = not last_at or (self.now() - _parse_utc(last_at)).total_seconds() >= HEARTBEAT_S
+        if rec.get("last_progress") == sig and not due:
             return True
         try:
-            self.client.progress(rec["id"], stage=stage[:40] if stage else None, text=text[:500] if text else None,
-                                 open_questions=open_questions, blocked=blocked)
+            self.client.progress(rec["id"], attempt=rec.get("attempt"), stage=stage[:40] if stage else None,
+                                 text=text[:500] if text else None, open_questions=open_questions, blocked=blocked)
         except ApiError as e:
             if e.status in (404, 409):
-                self.say(f"{rec['id']} is no longer ours in PLM ({e}): dropped here")
+                self.say(f"STOP {rec['id']} {rec.get('slug')}: no longer this run's in PLM ({e}); not retried. "
+                         + (f"Build worktree left as is: {rec['worktree']}" if rec.get("worktree") else ""))
                 self.finish(rec, "lost", str(e))
                 return False
             self.say(f"progress not delivered ({e})")
             return True
-        rec["last_progress"] = sig
+        rec["last_progress"], rec["last_progress_at"] = sig, _utc(self.now())
         if os.path.exists(self._path("active", rec["id"])):
             self.save(rec)
         return True
@@ -483,12 +498,13 @@ class Worker:
                 if not path:
                     continue
                 name = os.path.basename(path)[:200]
-                u = self.client.upload_url(rec["id"], kind, name)
+                u = self.client.upload_url(rec["id"], kind, name, attempt=rec.get("attempt"))
                 size = self.client.put_file(u["signed_url"], path)
                 sent[kind] = {"path": u["path"], "filename": name, "size_bytes": size}
                 self.say(f"uploaded {kind} {name} ({size} bytes)")
             self.client.complete(rec["id"], files["revision"], summary=sent.get("summary"), reference=sent.get("reference"),
-                                 open_questions=files.get("open_questions"), cost_usd=files.get("cost_usd"))
+                                 open_questions=files.get("open_questions"), cost_usd=files.get("cost_usd"),
+                                 attempt=rec.get("attempt"))
         except (ApiError, OSError) as e:
             if isinstance(e, ApiError) and e.status in (404, 409):
                 self.finish(rec, "lost", f"PLM refused the delivery: {e}")
@@ -565,7 +581,8 @@ class Worker:
         rid = str(job.get("id", ""))
         product = job.get("product") or {}
         rec = {"id": rid, "slug": job.get("engine_slug"), "product_id": product.get("id"), "product_name": product.get("name"),
-               "mode": job.get("mode") or "new", "inputs": job.get("inputs") or {}, "attempt": job.get("attempt"),
+               "mode": job.get("mode") or "new", "inputs": job.get("inputs") or {},
+               "attempt": job.get("attempt") if isinstance(job.get("attempt"), int) and not isinstance(job.get("attempt"), bool) else None,
                "claimed_at": _utc(self.now()), "phase": "starting"}
         self.say(f"CLAIM {rid} {rec['slug']} ({rec['product_name']}, mode {rec['mode']}, attempt {rec['attempt']})")
         if not UUID_RE.match(rid):
@@ -596,7 +613,8 @@ class Worker:
         stem = os.path.basename(variant_path)[:-5]
         rec.update(phase="family", family=family, variant=os.path.relpath(variant_path, self.repo))
         self.save(rec)
-        self.progress(rec, stage="building", text=f"Building from the {family} family template ({stem})")
+        if not self.progress(rec, stage="building", text=f"Building from the {family} family template ({stem})"):
+            return                      # another run holds the request now: do not build
         t0 = time.time()
         argv = [os.path.join(self.repo, "scripts", "heavy.sh"), sys.executable,
                 os.path.join(self.repo, "scripts", "family_build.py"), variant_path]
@@ -712,6 +730,8 @@ class Worker:
             note = (st.get("log") or [[None, None, ""]])[-1][2] if st.get("log") else ""
             self.progress(rec, stage=stage, text=f"Builder at {stage}" + (f": {note}" if note else ""),
                           open_questions=len(questions), blocked=bool(st.get("blocked")))
+        elif rec.get("last_progress"):
+            self.progress(rec, *rec["last_progress"])     # nothing new: the heartbeat (sent only when due)
 
 
 # ---- CLI -------------------------------------------------------------------------------------------------------

@@ -6,10 +6,13 @@ that a worker that passes here speaks the real contract:
 
   POST /api/agents/techpacks   auth: `x-cron-secret: <secret>` or `Authorization: Bearer <secret>` (401 otherwise)
     {action:'claim', worker}                                   -> {ok, job|null}  (stale claims > 6 h released first)
-    {action:'progress', id, stage?, text?, open_questions?, blocked?}
-    {action:'upload_url', id, kind: summary|reference, filename} -> {ok, kind, path, token, signed_url}
-    {action:'complete', id, revision, summary?, reference?, open_questions?, cost_usd?}
-    {action:'fail', id, error}
+    {action:'progress', id, attempt, stage?, text?, open_questions?, blocked?}   (also the heartbeat: refreshes claimed_at)
+    {action:'upload_url', id, attempt, kind: summary|reference, filename} -> {ok, kind, path, token, signed_url}
+    {action:'complete', id, attempt, revision, summary?, reference?, open_questions?, cost_usd?}
+    {action:'fail', id, attempt, error}
+  `attempt` (the claim's job.attempt, echoed back) is the run's fence: a call whose attempt is not the row's current
+  one is 409 (another run took the request over). Field name per the #3021 review ask (2026-12-08); the route at
+  #3021 head 1405cea1 does not have it yet, so the name `attempt` is provisional.
   PUT /storage/v1/object/upload/sign/pipeline-files/<path>?token=<t>   the signed upload (one use per token)
 
 Everything lives in memory (plus an optional JSON state file, so `serve` and `seed` can be separate commands).
@@ -72,11 +75,14 @@ def read_secret_file(path: str) -> str:
 class FakePLM:
     """The route's behaviour over an in-memory list of tech_packs rows."""
 
-    def __init__(self, secret: str, state_path: str | None = None, now=None, redirect: bool = False):
+    def __init__(self, secret: str, state_path: str | None = None, now=None, redirect: int | bool = False,
+                 require_attempt: bool = True):
         self._secret = secret
         self.state_path = state_path
         self.now = now or (lambda: dt.datetime.now(dt.timezone.utc))
-        self.redirect = redirect           # answer every POST with a 307 (tests: the worker must not follow it)
+        self.redirect = 307 if redirect is True else redirect   # answer every POST with this 30x (the worker must not follow it)
+        self.require_attempt = require_attempt
+        self.redirect_hits: list[dict] = []  # requests that arrived at the redirect target (a followed redirect)
         self.lock = threading.Lock()
         self.rows: list[dict] = []
         self.files: list[dict] = []        # product_files rows
@@ -128,6 +134,14 @@ class FakePLM:
             self._save()
             return dict(row)
 
+    def take_over(self, rid: str) -> dict:
+        """tests: what PLM does when a stale claim is re-claimed by another run (attempt + 1, claimed again)"""
+        with self.lock:
+            r = self.row(rid)
+            r.update(request_status="claimed", attempts=r["attempts"] + 1, claimed_at=iso(self.now()))
+            self._save()
+            return r
+
     def row(self, rid: str) -> dict | None:
         return next((r for r in self.rows if r["id"] == rid), None)
 
@@ -147,7 +161,7 @@ class FakePLM:
             return 400, {"ok": False, "error": err}
         with self.lock:
             self._reload()
-            self.calls.append({"action": body["action"], "id": body.get("id")})
+            self.calls.append({"action": body["action"], "id": body.get("id"), "attempt": body.get("attempt")})
             try:
                 return self._dispatch(body)
             finally:
@@ -162,6 +176,11 @@ class FakePLM:
             return None if isinstance(w, str) and 1 <= len(w.strip()) <= 80 else "worker: required, 1-80 chars"
         if not (isinstance(b.get("id"), str) and UUID_RE.match(b["id"])):
             return "id: Invalid uuid"
+        at = b.get("attempt")
+        if at is None and self.require_attempt:
+            return "attempt: required (echo the claim's job.attempt)"
+        if at is not None and not (isinstance(at, int) and not isinstance(at, bool) and at >= 1):
+            return "attempt: int >= 1"
         if a == "progress":
             if "stage" in b and not (isinstance(b["stage"], str) and len(b["stage"].strip()) <= 40):
                 return "stage: max 40"
@@ -227,9 +246,11 @@ class FakePLM:
             return 404, {"ok": False, "error": "unknown request"}
         if r["request_status"] not in WORKING:
             return 409, {"ok": False, "error": f"request is {r['request_status']}; only a claimed or building request takes updates"}
+        if b.get("attempt") is not None and b["attempt"] != r["attempts"]:
+            return 409, {"ok": False, "error": f"attempt {b['attempt']} is no longer live (attempt {r['attempts']} took over)"}
         folder = f"{ORG}/{r['product_id']}/tech_pack/"
         if b["action"] == "progress":
-            r.update(request_status="building", last_change_at=now)
+            r.update(request_status="building", last_change_at=now, claimed_at=now)   # progress = heartbeat
             for k, col in (("stage", "engine_stage"), ("text", "last_change_text"), ("open_questions", "open_questions"), ("blocked", "blocked")):
                 if k in b:
                     r[col] = b[k]
@@ -307,10 +328,12 @@ class FakePLM:
 
             def do_POST(self):
                 raw = self._body()
+                if urlparse(self.path).path.startswith("/elsewhere"):
+                    return self._hit("POST")
                 if urlparse(self.path).path != ROUTE:
                     return self._send(404, {"ok": False, "error": "not found"})
                 if fake.redirect:
-                    return self._send(307, {"ok": False}, {"location": f"{fake.base}/elsewhere{ROUTE}"})
+                    return self._send(fake.redirect, {"ok": False}, {"location": f"{fake.base}/elsewhere{ROUTE}"})
                 if not fake.authorized(self.headers):
                     return self._send(401, {"ok": False, "error": "unauthorized"})
                 try:
@@ -318,6 +341,14 @@ class FakePLM:
                 except ValueError:
                     return self._send(400, {"ok": False, "error": "body must be JSON"})
                 self._send(*fake.handle(body))
+
+            def _hit(self, method):
+                fake.redirect_hits.append({"method": method, "path": self.path,
+                                           "carried_secret": fake.authorized(self.headers)})
+                return self._send(200, {"ok": True, "job": None})
+
+            def do_GET(self):
+                return self._hit("GET")
 
             def do_PUT(self):
                 self._send(*fake.upload(self.path, self._body()))
@@ -340,7 +371,7 @@ def main(argv=None) -> int:
     s.add_argument("--port", type=int, default=8787)
     s.add_argument("--state", required=True)
     s.add_argument("--secret-file", required=True)
-    s.add_argument("--redirect", action="store_true")
+    s.add_argument("--redirect", type=int, default=0, help="answer every POST with this 30x code")
     d = sub.add_parser("seed")
     d.add_argument("--state", required=True)
     d.add_argument("--product", required=True)

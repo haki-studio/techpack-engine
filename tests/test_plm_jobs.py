@@ -200,13 +200,15 @@ def test_log_redacts_a_secret_that_reaches_a_message(fake, env):
 
 # ---- 5. no redirects followed ------------------------------------------------------------------------------------
 
-def test_redirect_is_refused_not_followed(env):
-    f = fake_plm.FakePLM(SECRET, redirect=True)
+@pytest.mark.parametrize("code", [302, 307])
+def test_redirect_is_refused_not_followed(env, code):
+    f = fake_plm.FakePLM(SECRET, redirect=code)
     f.start()
     try:
         with pytest.raises(plm_jobs.ApiError) as e:
             plm_jobs.Client(f.base, SECRET).claim("test-box")
-        assert e.value.status in (301, 302, 303, 307, 308)
+        assert e.value.status == code
+        assert f.redirect_hits == []          # nothing (and no secret header) reached the redirect target
     finally:
         f.stop()
 
@@ -344,3 +346,56 @@ def test_cli_no_api_overrides_env(monkeypatch):
     assert plm_jobs.model_enabled(["tick"]) is True
     monkeypatch.delenv("USE_ANTHROPIC_API")
     assert plm_jobs.model_enabled(["tick"]) is False
+
+
+# ---- 12-14. the attempt fence and the heartbeat (the #3021 review ask, 2026-12-08) -------------------------------
+
+def test_every_call_after_claim_echoes_the_attempt(fake, env):
+    row = fake.seed("Alabasta Tee")
+    worker(fake, env, Stub(env)).tick()
+    assert fake.row(row["id"])["request_status"] == "delivered"
+    after = [c for c in fake.calls if c["action"] != "claim"]
+    assert after and all(c["attempt"] == 1 for c in after), fake.calls
+
+
+def test_takeover_409_stops_the_build_and_never_retries(fake, env):
+    row = fake.seed("Mystery Jacket")
+    stub = Stub(env)
+    t0 = dt.datetime(2026, 12, 8, 12, 0, tzinfo=dt.timezone.utc)
+    worker(fake, env, stub, use_model=True, now=lambda: t0).tick()
+    fake.take_over(row["id"])                      # PLM re-queued it and another run claimed it: attempt 2 is live
+    n = len(fake.calls)
+    worker(fake, env, stub, use_model=True, now=lambda: t0 + dt.timedelta(minutes=31)).tick()   # heartbeat due -> 409
+    worker(fake, env, stub, use_model=True, now=lambda: t0 + dt.timedelta(minutes=36)).tick()
+    mine = [c for c in fake.calls[n:] if c["id"] == row["id"]]
+    assert [c["action"] for c in mine] == ["progress"], mine    # one refused heartbeat, then silence: no fail, no retry
+    r = fake.row(row["id"])
+    assert r["request_status"] == "claimed" and r["attempts"] == 2 and r["request_error"] is None
+    assert not os.listdir(os.path.join(env["state"], "plm-jobs", "active"))
+    assert len([c for c in stub.calls if "dispatch.sh" in " ".join(c["argv"])]) == 1
+
+
+def test_progress_heartbeat_at_least_every_30_min(fake, env):
+    row = fake.seed("Mystery Jacket")
+    stub = Stub(env)
+    t0 = dt.datetime(2026, 12, 8, 12, 0, tzinfo=dt.timezone.utc)
+    for m in range(0, 125, 5):                    # 5-min ticks for ~2 h, the builder never reports
+        worker(fake, env, stub, use_model=True, now=lambda m=m: t0 + dt.timedelta(minutes=m)).tick()
+    sent = [i for i, c in enumerate(fake.calls) if c["action"] == "progress"]
+    assert len(sent) >= 5                          # 0, 25, 50, 75, 100 (+ 125 not reached): never a 30-min gap
+    assert len(sent) <= 6                          # and not every tick
+    assert fake.row(row["id"])["request_status"] == "building"
+
+
+def test_fail_refused_409_is_not_resent(fake, env):
+    row = fake.seed("Mystery Jacket")
+    stub = Stub(env)
+    t0 = dt.datetime(2026, 12, 8, 12, 0, tzinfo=dt.timezone.utc)
+    worker(fake, env, stub, use_model=True, now=lambda: t0).tick()
+    fake.take_over(row["id"])
+    n = len(fake.calls)
+    for h in (5.1, 5.2, 5.3):                      # our build times out; its fail is refused (attempt 2 is live)
+        worker(fake, env, stub, use_model=True, now=lambda h=h: t0 + dt.timedelta(hours=h)).tick()
+    mine = [c["action"] for c in fake.calls[n:] if c["id"] == row["id"]]
+    assert mine == ["fail"], mine
+    assert fake.row(row["id"])["request_status"] == "claimed"
