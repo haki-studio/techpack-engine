@@ -16,6 +16,31 @@ screen:
     hand: {label: "Hand feel", default: "soft (ink in the fabric, not on it)"}
     art_file: {label: "Art file", default: "1:1 separated file, 300 dpi at print size"}
     test: {label: "Test", default: "wash test 5 x 40 °C, no cracking / fading; crock test"}
+    # ---- print page (page P<n>, engine/family/print_page.py). Read ONLY when the decoration names a print-page input
+    # (`print_page: <json>`, docs/print-page-input.md); a decoration without one never shows these lines.
+    # page: print     = printed on the P page, not on the D page
+    # replaces: [...] = D-page lines this one supersedes (the D page then says "on page P<n>")
+    # by_knit: {..}   = default picked by the family's blank.knit (first key found in it, e.g. a thermal's "waffle knit")
+    # by_body: {dark: .., light: ..} = default picked by the body colour
+    print_screens: {label: "Screens", page: print, replaces: [separations, pantones],
+                    default: "one screen per ink in the list above, plus the underbase screen when there is one; Pantone drawdowns on the body fabric for approval"}
+    print_halftone: {label: "Halftone", page: print, replaces: [halftone],
+                     default: "45-55 LPI, round dot, 22.5°; fade edges to 0 % (no hard edge) — test on fabric",
+                     by_knit: {waffle: "35-45 LPI on waffle, round dot, 22.5° (the waffle cells break finer dots); fade edges to 0 % — test on fabric"}}
+    print_mesh: {label: "Mesh", page: print, replaces: [mesh],
+                 default: "156-230 for solid colours, 230-305 for halftone screens",
+                 by_knit: {waffle: "110-156 for solid colours (heavier deposit into the waffle cells), 156-200 for halftone screens"}}
+    print_underbase: {label: "Underbase", page: print, replaces: [underbase],
+                      default: "none on a light body",
+                      by_body: {dark: "white underbase on this dark body: print, flash, then the colours; choke the underbase 0.25 mm inside each colour",
+                                light: "none on this light body"}}
+    print_order: {label: "Print order", page: print,
+                  default: "underbase (if any) → flash → the ink screens in the order listed above; registration marks on every film"}
+    print_films: {label: "Films", page: print, replaces: [art_file],
+                  default: "one positive film per screen, 1:1 at print size, output from the separation files listed above (never from the AI original)"}
+    print_sampling: {label: "Sampling", page: print,
+                     default: "Placement test print, then screen strike-off on the real body fabric before full sample",
+                     by_knit: {waffle: "Placement test print, then screen strike-off on real waffle before full sample"}}
 
 dtg:
   label: DTG (direct to garment)

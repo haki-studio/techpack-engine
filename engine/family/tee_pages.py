@@ -10,7 +10,7 @@ from sheet import t, doc, SW, SH, INK, MUTED, RED, GREEN
 from render import f
 from .spec import V, TAG, val, is_prop, fmt_in, MM_PER
 from .draw import PROP, ALT, GUIDE, vt, wrap, para, vpara, path_d, poly_d, dim, badge, ok_text
-from . import factory_profile
+from . import factory_profile, print_page
 
 COLOUR_HEX = {"white": "#FCFCFA", "black": "#1C1C1C", "charcoal": "#3A3A3C", "navy": "#1F2A44", "green": "#3B4A35",
               "maroon": "#5A1F28", "sand": "#CDBB9A", "grey": "#9A9A9A"}
@@ -528,6 +528,9 @@ def open_items(spec):
             code = p.split(".poms." if ".poms." in p else ".changes.")[1].split(".")[0]; tol.append(f"{code} ±{val(v)}"); continue
         if p.startswith("decorations[") and ".spec." in p:
             i = int(p.split("[")[1].split("]")[0]); mdef.setdefault(i, []).append(p.rsplit(".", 1)[1]); continue
+        if p.startswith("decorations[") and ".print." in p:
+            i = int(p.split("[")[1].split("]")[0]); d = spec.decorations[i]
+            items.append(("Decorations", f"{d.print_code} {d.name} — {p.split('.print.', 1)[1]}", v)); continue
         if p.startswith("construction["):
             i = int(p.split("[")[1].split("]")[0]); label = f"{val(spec.tree['construction'][i]['area'])}"
         elif p.startswith("decorations["):
@@ -560,8 +563,11 @@ def open_items(spec):
         items.insert(0, ("Measurements", "Tolerances (cm)", V(", ".join(tol), True, note="Mandy's format (hoodie spec 57cf6d91); tee tolerances never recorded")))
     for i, ks in mdef.items():
         d = spec.decorations[i]
-        items.append(("Decorations", f"{d.code} {d.label} — method spec (page {d.code})",
-                      V(f"{len(ks)} of {len(d.fields())} lines are Haki defaults: " + ", ".join(lab for lab, v in d.fields() if v.proposed), True)))
+        for pg, code in (("decoration", d.code), ("print", d.print_code)):
+            fs = d.fields(pg)
+            if not any(v.proposed for _, v in fs): continue
+            items.append(("Decorations", f"{code} {d.label} — {'method spec' if pg == 'decoration' else 'print process'} (page {code})",
+                          V(f"{sum(v.proposed for _, v in fs)} of {len(fs)} lines are Haki defaults: " + ", ".join(lab for lab, v in fs if v.proposed), True)))
     order = [g for _, g in GROUPS]
     items.sort(key=lambda it: order.index(it[0]) if it[0] in order else 99)
     return items
@@ -668,9 +674,18 @@ def p_revisions(spec):
     return o
 
 
+def _this():
+    import sys
+    return sys.modules[__name__]
+
+
 def pages(spec):
     """[(code, title, [svg_body_lists])] in pack order"""
-    deco = [(d.code, f"{d.name} — {d.label}", lambda d=d: [p_decoration(spec, d)]) for d in spec.decorations]
+    deco = []
+    for d in spec.decorations:
+        deco.append((d.code, f"{d.name} — {d.label}", lambda d=d: [p_decoration(spec, d)]))
+        if d.print_code:                                 # only when the variant asks for it (print_page: <json>)
+            deco.append((d.print_code, f"{d.name} — screen print file", lambda d=d: [print_page.page(spec, d, _this())]))
     plan = [("T1", "Cover + summary", None), ("T2", "Flat sketch + POMs", lambda: [p_flats(spec)]),
             ("T3", "Points of measure + grading", lambda: [p_pom(spec)]), ("T4", "Construction + stitching", lambda: [p_construction(spec)]),
             ("T5", "Bill of materials", lambda: [p_bom(spec)]), ("T6", "Labels + trims placement", lambda: [p_labels(spec)])] + deco + \

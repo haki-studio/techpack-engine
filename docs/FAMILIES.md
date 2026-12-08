@@ -83,7 +83,8 @@ the stitch path (`engine/digitize`, techpack-pipeline) as G pages.
 
 T1 cover · T2 flat sketch + POMs · T3 POM chart + grading + tolerances · T4 construction · T5 BOM · T6 labels + trims ·
 D1..Dn one per decoration (placement on the flat at true proportion for every size, clearances to every seam, method
-spec, artwork) · T7 colourway · T8 packing · F1 factory requests (every amber value) · R1 revisions + approvals.
+spec, artwork) · P<n> screen-print file right after its D-page, only when a screen decoration names `print_page:` (see
+docs/print-page-input.md) · T7 colourway · T8 packing · F1 factory requests (every amber value) · R1 revisions + approvals.
 No prices, quantities or our numbers appear on any page (tested).
 
 ## Thermal: crew-neck waffle long sleeve (`families/thermal/`)
