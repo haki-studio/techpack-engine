@@ -86,6 +86,27 @@ D1..Dn one per decoration (placement on the flat at true proportion for every si
 spec, artwork) · T7 colourway · T8 packing · F1 factory requests (every amber value) · R1 revisions + approvals.
 No prices, quantities or our numbers appear on any page (tested).
 
+## Thermal: crew-neck waffle long sleeve (`families/thermal/`)
+
+A knit-top family built on the tee block. `families/thermal/family.yaml` is the block (set-in long sleeve, rib neck /
+cuffs / hem, chart XS-3XL in cm with tolerances); a product is one variant yaml (pilot:
+`variants/cursed-flame-sample.yaml`). Build: `python3 families/thermal/build_pack.py <variant.yaml> [--out DIR]`.
+
+- **Pages:** T1-T4 as the tee (T3 prints the family's own `pom_chart.tolerance_note`) · **K1** fabric + rib (waffle
+  blank, one row per rib with its height read from the chart: neck N, cuff Q, hem R; fabric tests) · **K2** seams with
+  an ISO 4915 stitch class per seam (`stitch_schedule`, classes declared in `iso_4915`: 301/401/504/514/602/605) ·
+  T5 knit BOM (rib rows, tape, thread) · T6 the Haki standard labels (same files as the tee) · D1..Dn · T7 · T8 ·
+  **Q1** final inspection (`quality`: AQL 0 / 2.5 / 4.0, ISO 2859-1 sampling plans, critical / major / minor defects) ·
+  F1 · R1.
+- **One number, one place:** the cuff + hem rib heights are chart Q + R; `block.sleeve_hem_cm` / `body_hem_cm` must
+  equal them or the build stops. Construction text says "chart Q (T3)", never a typed cm.
+- **Amber:** the chart, tolerances, fabric (100 % cotton, 260 gsm; retail range 240-285 gsm), ribs, stitch classes,
+  AQL level and defect lists are Haki proposals until the factory confirms. Only the AQL numbers come from the brief.
+- **Engine follow-up:** `engine/family/build.py` (`page_set`) and `Spec.flat()` only know the tee, so the thermal pack
+  builds through `families/thermal/build_pack.py` (it subclasses `Spec` + `TeeFlat` and reuses the tee page
+  functions). When the engine dispatches `family: thermal` to `thermal_family.pages` / `ThermalSpec`, the extra script
+  can go.
+
 ## Hats: pick a style from the catalogue
 
 Every hat is made on one of a small set of factory blocks (crown die + brim die, or a knit spec), so a hat is not a

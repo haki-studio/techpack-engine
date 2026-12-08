@@ -1,0 +1,244 @@
+# THERMAL FAMILY — crew-neck waffle-knit (thermal) long sleeve. Built once; every knit top variant reuses it.
+# Plain value = confirmed (source in a comment or `source:`).  {proposed: ...} = not recorded yet -> printed amber
+# "[proposed — confirm]" and asked on the F1 page. Nothing here comes from a factory yet: the whole family is a Haki
+# proposal (product-studio-end-to-end BRIEF §2c/§3, 2026-12-08) until a factory answers the F1 page.
+# Code: families/thermal/thermal_family.py (block = the tee block geometry with a SET-IN long sleeve + rib cuff/hem;
+# pages = the tee pages + K1 fabric/rib, K2 stitch schedule, Q1 AQL). Build: python3 families/thermal/build_pack.py <variant>
+
+family: thermal
+name: Haki waffle thermal long sleeve
+factory:
+  name: {proposed: "Factory not chosen yet"}
+  contact: {proposed: "—"}
+  # supplier: no key yet (factory.json has no knit-top supplier) -> the colour-count gate prints NOT RECORDED on F1
+rev: Rev A
+date: 8 Dec 2026
+# the block's rev log, newest last (engine/revgate.py). No chart deltas: the whole base chart is the Rev A proposal.
+revisions:
+  - rev: Rev A
+    date: 8 Dec 2026
+    change: "Thermal family block: crew-neck waffle long sleeve, set-in sleeve, rib neck / cuff / hem; Haki proposed chart XS-3XL (amber until the factory confirms)."
+
+# printed first on the F1 page (most important open questions for the factory)
+factory_questions:
+  - "Please send your own graded measurement chart for this crew-neck waffle long sleeve, XS-3XL, with tolerances, or mark up our proposed chart on page T3 (size M chest {pom:B:M:cm} cm half = {pom:B:M:cm:x2} cm around)."
+  - "Waffle fabric: please send a swatch and its spec (fibre, GSM, waffle cell size, single or double knit, shrinkage after wash). We propose 100 % cotton, 260 gsm (range 240-285 gsm)."
+  - "Rib: 1x1 or 2x2 for the neck, cuffs and hem, and with how much elastane? We propose 2x2 cotton + 5 % elastane at the cuffs and hem (cuff {pom:Q:M:cm} cm, hem {pom:R:M:cm} cm) and 1x1 at the neck ({pom:N:M:cm} cm)."
+  - "Seams: please confirm the ISO 4915 stitch class for each seam on page K2, or tell us what your lines use on waffle."
+  - "Screen print on waffle: before the full sample we want a placement test print, then one screen strike-off on the real waffle fabric."
+
+# ---------------------------------------------------------------------------------------------------- POM CHART
+# ONE entry: the block, every flat sketch, every POM table and every print placement are drawn from it.
+pom_chart:
+  status: {proposed: "Haki proposed starting chart for the thermal block (relaxed fit, set-in sleeve, rib cuff + hem); no factory chart yet",
+           note: "Grade XS-3XL in cm. Factory to correct it on the fit sample (size M)."}
+  base:
+    source: "Haki proposal for the thermal family, 2026-12-08 (no factory chart yet); retail reference: waffle thermal crews, e.g. Buck Mason"
+    unit: cm
+    sizes: [XS, S, M, L, XL, 2XL, 3XL]
+    base_size: M
+    # half: true = HALF measure, measured flat (LESSONS C2). Circumference = 2 x the chart value.
+    poms:
+      A: {name: Body length, how: "HPS to hem edge, incl. hem rib", half: false,
+          values: [{proposed: 66}, {proposed: 68}, {proposed: 70}, {proposed: 72}, {proposed: 74}, {proposed: 76}, {proposed: 78}], tol: {proposed: 1.5}, tol_unit: cm}
+      B: {name: Chest, how: "1/2, 2.5 cm below armhole, flat", half: true,
+          values: [{proposed: 50}, {proposed: 53}, {proposed: 56}, {proposed: 59}, {proposed: 62}, {proposed: 65}, {proposed: 68}], tol: {proposed: 1}, tol_unit: cm}
+      C: {name: Shoulder, how: "seam to seam, across back", half: false,
+          values: [{proposed: 43}, {proposed: 45}, {proposed: 47}, {proposed: 49}, {proposed: 51}, {proposed: 53}, {proposed: 55}], tol: {proposed: 1}, tol_unit: cm}
+      D: {name: Bottom, how: "1/2, at hem rib edge, relaxed, flat", half: true,
+          values: [{proposed: 46}, {proposed: 49}, {proposed: 52}, {proposed: 55}, {proposed: 58}, {proposed: 61}, {proposed: 64}], tol: {proposed: 1}, tol_unit: cm}
+      E: {name: Sleeve length, how: "shoulder seam to cuff edge, incl. cuff", half: false,
+          values: [{proposed: 61}, {proposed: 62.5}, {proposed: 64}, {proposed: 65.5}, {proposed: 67}, {proposed: 68.5}, {proposed: 70}], tol: {proposed: 1}, tol_unit: cm}
+      F: {name: Armhole straight, how: "shoulder point to underarm, straight", half: false,
+          values: [{proposed: 21}, {proposed: 22}, {proposed: 23}, {proposed: 24}, {proposed: 25}, {proposed: 26}, {proposed: 27}], tol: {proposed: 0.75}, tol_unit: cm}
+      G: {name: Bicep, how: "1/2, 2.5 cm below underarm, flat", half: true,
+          values: [{proposed: 18}, {proposed: 19}, {proposed: 20}, {proposed: 21}, {proposed: 22}, {proposed: 23}, {proposed: 24}], tol: {proposed: 0.5}, tol_unit: cm}
+      H: {name: Cuff opening, how: "1/2, at cuff edge, relaxed, flat", half: true,
+          values: [{proposed: 8}, {proposed: 8.5}, {proposed: 9}, {proposed: 9.5}, {proposed: 10}, {proposed: 10.5}, {proposed: 11}], tol: {proposed: 0.5}, tol_unit: cm}
+      J: {name: Neck opening, how: "HPS to HPS, inside edge of rib", half: false,
+          values: [{proposed: 17}, {proposed: 17.5}, {proposed: 18}, {proposed: 18.5}, {proposed: 19}, {proposed: 19.5}, {proposed: 20}], tol: {proposed: 0.5}, tol_unit: cm}
+      K: {name: Front neck drop, how: "HPS line to CF neck edge", half: false,
+          values: [{proposed: 8.5}, {proposed: 9}, {proposed: 9.5}, {proposed: 10}, {proposed: 10.5}, {proposed: 11}, {proposed: 11.5}], tol: {proposed: 0.5}, tol_unit: cm}
+      L: {name: Back neck drop, how: "HPS line to CB neck edge", half: false,
+          values: {proposed: 2}, tol: {proposed: 0.3}, tol_unit: cm}
+      N: {name: Neck rib height, how: "finished rib, at CB", half: false,
+          values: {proposed: 2}, tol: {proposed: 0.2}, tol_unit: cm}
+      P: {name: Inner sleeve length, how: "underarm to cuff edge, incl. cuff", half: false,
+          values: [{proposed: 46}, {proposed: 47}, {proposed: 48}, {proposed: 49}, {proposed: 50}, {proposed: 51}, {proposed: 52}], tol: {proposed: 1}, tol_unit: cm}
+      Q: {name: Cuff rib height, how: "finished cuff, seam to edge", half: false,
+          values: {proposed: 6}, tol: {proposed: 0.3}, tol_unit: cm}
+      R: {name: Hem rib height, how: "finished hem rib, seam to edge", half: false,
+          values: {proposed: 5}, tol: {proposed: 0.3}, tol_unit: cm}
+  # printed under the T3 table (replaces the tee family's Mandy-format note)
+  tolerance_note: {proposed: "Tolerances are a Haki proposal for a waffle knit (it relaxes and grows more than jersey); no factory tolerances recorded yet — confirm or send yours."}
+
+# block constants the chart does not give (used to draw the flats). The cuff + hem rib heights are chart Q + R:
+# thermal_family.py refuses a block whose sleeve_hem_cm / body_hem_cm differ from them.
+block:
+  shoulder_slope_cm: {proposed: 4, note: "HPS to shoulder point drop; not on the chart"}
+  body_hem_cm: {proposed: 5}       # = chart R (hem rib height)
+  sleeve_hem_cm: {proposed: 6}     # = chart Q (cuff rib height)
+  drop_shoulder: false             # SET-IN sleeve: the sleeve angle is solved so the bicep (G) fits under the armhole
+  sleeve_angle_change_deg: {proposed: 0, note: "not used on a set-in sleeve"}
+  fit: {proposed: "relaxed, set-in sleeve, rib cuffs + hem (thermal crew)"}
+
+# ---------------------------------------------------------------------------------------------------- BLANK
+blank:
+  fabric: {proposed: "100 % cotton", note: "brief §2c: waffle knit cotton; the care label follows this line (engine/labels.py)"}
+  weight: {proposed: "260 gsm", note: "retail waffle thermals 240-285 gsm (Buck Mason Toughknit thermal); factory to send its swatch weight"}
+  knit: {proposed: "waffle (thermal) knit, double-faced, ~4 mm cells, combed ring-spun"}
+  wash: {proposed: "garment washed to pre-shrink (waffle relaxes and shrinks more than jersey)"}
+  shrinkage: {proposed: "residual ≤ 5 % length, ≤ 3 % width after 3 x 40 °C home wash"}
+  measured_after_wash: {proposed: "every chart measurement is taken on the finished, garment-washed garment, laid flat and relaxed (never stretched)"}
+  rib: {proposed: "2x2 cotton rib + 5 % elastane at cuffs + hem; 1x1 at the neck; dyed to body colour"}
+  care: {proposed: "wash cold inside out, dry flat or hang dry"}
+
+# rib trims (page K1 + T5). height_pom = the chart code that gives the finished height (numbers read from the chart).
+ribs:
+  - {area: Neck, type: {proposed: "1x1 rib"}, fibre: {proposed: "95 % cotton / 5 % elastane"}, height_pom: N,
+     length: {proposed: "cut at 85 % of the neck seam length (stretched on to the neck)"},
+     stretch: {proposed: "goes over the head of the next size up; recovers to within 3 % after 1 min"}}
+  - {area: Cuff, type: {proposed: "2x2 rib"}, fibre: {proposed: "95 % cotton / 5 % elastane"}, height_pom: Q,
+     length: {proposed: "cut at 80 % of the sleeve end, cuff opening = chart H relaxed"},
+     stretch: {proposed: "stretches to 2 x chart H without seam cracks; recovers to chart H ± tol"}}
+  - {area: Hem, type: {proposed: "2x2 rib"}, fibre: {proposed: "95 % cotton / 5 % elastane"}, height_pom: R,
+     length: {proposed: "cut at 90 % of the body hem width (slight blouse above the rib)"},
+     stretch: {proposed: "stretches to chart B (chest) without seam cracks; recovers to chart D ± tol"}}
+
+# fabric tests asked for on the K1 page (all proposed)
+fabric_tests:
+  - {test: "Weight", method: {proposed: "ASTM D3776 / cut-and-weigh"}, pass: {proposed: "260 gsm ± 5 %"}}
+  - {test: "Shrinkage", method: {proposed: "ISO 6330, 3 x 40 °C, line dry"}, pass: {proposed: "≤ 5 % length, ≤ 3 % width"}}
+  - {test: "Spirality (twist)", method: {proposed: "ISO 16322-3 after 3 washes"}, pass: {proposed: "≤ 5 %"}}
+  - {test: "Colour fastness to washing", method: {proposed: "ISO 105-C06"}, pass: {proposed: "grade 4 change, 3-4 staining"}}
+  - {test: "Pilling", method: {proposed: "ISO 12945-2 (Martindale), 2000 rubs"}, pass: {proposed: "grade 3-4 or better"}}
+  - {test: "Rib recovery", method: {proposed: "stretch cuff + hem to 2 x relaxed width, 1 min, release"}, pass: {proposed: "back to chart H / D ± tol"}}
+
+# ---------------------------------------------------------------------------------------------------- CONSTRUCTION
+construction:
+  - {area: Neck, spec: {proposed: "1x1 rib crew neck, finished height = chart N (T3)"}}
+  - {area: Neck seam, spec: {proposed: "rib joined with 4-thread overlock (ISO 514), 2-needle coverstitch (ISO 602) on the body side"}}
+  - {area: Shoulder, spec: {proposed: "4-thread overlock (ISO 514), pressed to the back"}}
+  - {area: Shoulder tape, spec: {proposed: "self-fabric or twill tape in the shoulder seams + back neck (stops the waffle stretching)"}}
+  - {area: Sleeve, spec: {proposed: "set-in sleeve, 4-thread overlock (ISO 514); armhole sewn flat before the side seams"}}
+  - {area: Side seams, spec: {proposed: "side + underarm seam in one, 4-thread overlock (ISO 514); cross seams matched at the underarm"}}
+  - {area: Cuff, spec: {proposed: "2x2 rib cuff, finished height = chart Q (T3), joined into a ring (ISO 504), attached with 4-thread overlock (ISO 514)"}}
+  - {area: Body hem, spec: {proposed: "2x2 rib hem band, finished height = chart R (T3), joined into a ring (ISO 504), attached with 4-thread overlock (ISO 514)"}}
+  - {area: Sewing order, spec: {proposed: "shoulders (taped) → neck rib → sleeves flat → side + underarm seam in one → cuffs → hem rib → labels"}}
+  - {area: Stitch density, spec: {proposed: "12 stitches per inch (SPI) on overlock, 10-12 SPI coverstitch"}}
+  - {area: Thread, spec: {proposed: "polyester core-spun Tex 27 needle thread; textured (woolly) polyester in the loopers for stretch; dyed to match body colour"}}
+
+# ISO 4915 stitch classes named on page K2 (the class names are the standard's; nothing else is typed in the code)
+iso_4915:
+  "301": "lockstitch, 1 needle (single-needle straight stitch)"
+  "401": "chainstitch, 1 needle + 1 looper"
+  "504": "3-thread overedge (overlock)"
+  "514": "4-thread overedge (overlock), 2 needles"
+  "602": "2-needle cover stitch, top + bottom cover"
+  "605": "3-needle cover stitch, top + bottom cover"
+
+# seam-by-seam stitch schedule (page K2). pos = where the badge sits on the flat (neck, back_neck, shoulder, armhole,
+# side, cuff, hem, label). iso = one of the iso_4915 keys above.
+stitch_schedule:
+  - {seam: "Shoulder seam", pos: shoulder, iso: {proposed: "514"}, spi: {proposed: 12}, note: {proposed: "tape caught in the seam"}}
+  - {seam: "Neck rib join (ring)", pos: back_neck, iso: {proposed: "301"}, spi: {proposed: 12}, note: {proposed: "join at the left shoulder, seam pressed open"}}
+  - {seam: "Neck rib attach", pos: neck, iso: {proposed: "514"}, spi: {proposed: 12}, note: {proposed: "rib stretched evenly, no pleats"}}
+  - {seam: "Neck topstitch + back neck tape", pos: neck, iso: {proposed: "602"}, spi: {proposed: 11}, note: {proposed: "6 mm gauge, on the body side"}}
+  - {seam: "Armhole (set-in sleeve)", pos: armhole, iso: {proposed: "514"}, spi: {proposed: 12}, note: {proposed: "alternative: ISO 605 flat topstitch over the seam if the factory prefers flat seams on waffle"}}
+  - {seam: "Side + underarm seam", pos: side, iso: {proposed: "514"}, spi: {proposed: 12}, note: {proposed: "one pass, cuff edge to hem edge"}}
+  - {seam: "Cuff ring join", pos: cuff, iso: {proposed: "504"}, spi: {proposed: 12}, note: {proposed: "seam lines up with the underarm seam"}}
+  - {seam: "Cuff attach", pos: cuff, iso: {proposed: "514"}, spi: {proposed: 12}, note: {proposed: "cuff stretched to the sleeve end"}}
+  - {seam: "Hem rib ring join", pos: hem, iso: {proposed: "504"}, spi: {proposed: 12}, note: {proposed: "join at the left side seam"}}
+  - {seam: "Hem rib attach", pos: hem, iso: {proposed: "514"}, spi: {proposed: 12}, note: {proposed: "rib stretched evenly, no waves"}}
+  - {seam: "Labels", pos: label, iso: {proposed: "301"}, spi: {proposed: 12}, note: {proposed: "main label edge-stitched on 4 sides; care + size label caught in the side seam"}}
+  - {seam: "Seam ends", pos: null, iso: {proposed: "401"}, spi: {proposed: 12}, note: {proposed: "or back-tack: overlock tails sewn in, no loose chain"}}
+
+# ---------------------------------------------------------------------------------------------------- QUALITY (AQL)
+# page Q1. AQL levels from the product-studio-end-to-end BRIEF (§3, QIMA): critical 0 / major 2.5 / minor 4.0.
+# Sample sizes + accept/reject numbers: ISO 2859-1 tables 1 + 2-A (single sampling, normal inspection, level II).
+quality:
+  standard: {value: "ISO 2859-1 (= ANSI/ASQ Z1.4) single sampling, normal inspection", source: "BRIEF product-studio-end-to-end §3 (QIMA AQL)"}
+  level: {proposed: "general inspection level II"}
+  aql: {critical: 0, major: 2.5, minor: 4.0}
+  aql_source: "BRIEF product-studio-end-to-end §3: AQL 0 / 2.5 / 4.0 (QIMA)"
+  when: {proposed: "final random inspection when 100 % of the order is finished and at least 80 % packed"}
+  small_lots: {proposed: "lots of 90 pieces or fewer: inspect every piece (100 %)"}
+  # lot size -> code letter, sample size n, accept/reject at AQL 2.5 (major) and 4.0 (minor). ISO 2859-1 level II.
+  plans:
+    - {lot: "91-150",     code: F, n: 20,  major: [1, 2],   minor: [2, 3]}
+    - {lot: "151-280",    code: G, n: 32,  major: [2, 3],   minor: [3, 4]}
+    - {lot: "281-500",    code: H, n: 50,  major: [3, 4],   minor: [5, 6]}
+    - {lot: "501-1200",   code: J, n: 80,  major: [5, 6],   minor: [7, 8]}
+    - {lot: "1201-3200",  code: K, n: 125, major: [7, 8],   minor: [10, 11]}
+    - {lot: "3201-10000", code: L, n: 200, major: [10, 11], minor: [14, 15]}
+  measure: {proposed: "measure 5 pieces per size against T3; any POM outside its tolerance is a MAJOR defect"}
+  defects:
+    critical:
+      - {proposed: "broken needle or any metal / sharp object in the garment"}
+      - {proposed: "missing or wrong care / fibre-content label (legal)"}
+      - {proposed: "mould, live insects, strong odour"}
+    major:
+      - {proposed: "hole, cut, dropped stitch or run in the waffle"}
+      - {proposed: "open or broken seam, skipped stitches, seam cracks when the rib is stretched"}
+      - {proposed: "any measurement outside the T3 tolerance"}
+      - {proposed: "rib twisted, wavy or uneven in height by more than the T3 tolerance"}
+      - {proposed: "print misplaced more than 1 cm, wrong ink colour vs the approved strike-off, cracking or peeling"}
+      - {proposed: "shade difference between panels, or vs the approved lab dip"}
+      - {proposed: "visible stain or pull longer than 1 cm on the outside"}
+      - {proposed: "wrong size label, or label missing / crooked"}
+    minor:
+      - {proposed: "untrimmed thread longer than 1 cm"}
+      - {proposed: "small stain on the inside, not visible when worn"}
+      - {proposed: "uneven topstitch, gauge off by less than 2 mm"}
+      - {proposed: "slight dot gain in the halftone, inside the strike-off range"}
+
+# ---------------------------------------------------------------------------------------------------- LABELS + TRIMS
+labels:
+  # Haki standard labels (founder 22 Oct 2026, LESSONS D7, engine/labels.py): the same files as the tee family.
+  main:
+    item: Main label
+    text: "Haki Studios logo + mark (Haki standard main label artwork)"
+    artwork: assets/labels/main-label-6.5x2cm-white.pdf
+    size_cm: [6.5, 2]
+    material: "woven, white ground, black logo; flat, sewn down on all 4 sides (black thread)"
+    placement: {proposed: {view: back, at: cb_neck, inside: true},
+                note: "a rib hem is a poor place for a flat woven label; proposed inside the back neck, centred at CB"}
+    source: "Founder 22 Oct 2026: one standard main label (6.5 x 2 cm, white) on every product"
+  size:
+    item: Size label
+    text: "size (XS-3XL)"
+    size_cm: {proposed: [2, 2]}
+    material: {proposed: "woven, white ground, black text, to match the main label"}
+    placement: {proposed: {view: front, side: wearer_right, at: side_seam, above_hem_cm: 10, inside: true},
+                note: "caught in the right side seam, opposite the care label (no stacked labels on the waffle)"}
+    source: "the standard main label has no size on it"
+  care:
+    item: Care label
+    text: "Haki standard care label, 100 % cotton (fibre from blank.fabric) + care symbols + MADE IN CHINA"
+    artwork: assets/labels/haki-studios-care-label-100-cotton-white.pdf
+    material: "printed satin, white ground, printed front + back"
+    size_cm: [3, 6.5]
+    placement: {proposed: {view: front, side: wearer_left, at: side_seam, above_hem_cm: 10, inside: true}}
+    source: "Founder 22 Oct 2026: care label by fibre (engine/labels.care_label(blank.fabric)); MADE IN CHINA"
+hang_tag:
+  item: Hang tag
+  supplied_by: "Haki supplies its own hang tags"
+  attach: {proposed: "through the main label loop with a black plastic pin (no hole in the fabric)"}
+
+# ---------------------------------------------------------------------------------------------------- PACKING
+packing:
+  bag: "clear poly bag, one garment per bag"
+  bag_note: {proposed: "self-seal, 30 x 40 cm, suffocation warning printed"}
+  fold: {proposed: "sleeves folded across the back, folded in half, print side out, 25 x 30 cm folded size, tissue over the print"}
+  size_sticker: {proposed: "size sticker on the bag, top right"}
+  carton: "mixed sizes per carton allowed"
+  pcs_per_carton: {proposed: "40 pcs per carton, sorted by size inside"}
+  carton_marks: {proposed: "style, colour, size breakdown, qty, carton n / N, gross weight"}
+
+# placement rules for any decoration (mm from the seam line to the art box)
+placement_rules:
+  neck rib: {proposed: 30}
+  armhole: {proposed: 30}
+  side seam: {proposed: 30}
+  hem: {proposed: 60}
+  shoulder: {proposed: 25}

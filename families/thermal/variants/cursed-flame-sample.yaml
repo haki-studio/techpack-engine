@@ -1,0 +1,33 @@
+# CURSED FLAME WAFFLE LONG SLEEVE — SAMPLE variant of the thermal family (pilot "pilot-flame-thermal",
+# product-studio-end-to-end BRIEF: the cursed-flame waffle long sleeve from the 2026-12-08 2C round).
+# The art is not final yet (a person edits the AI art before it reaches the pack), so the print box shows a placeholder
+# and every placement / colour value is proposed. Only what differs from families/thermal/family.yaml lives here.
+slug: cursed-flame-sample
+name: Cursed Flame Waffle Long Sleeve
+style: {proposed: "HAKI-THERMAL-CURSED-FLAME"}
+rev: Rev A
+body:
+  colour: {proposed: Black}
+  hex: "#1C1C1C"
+  pantone: {proposed: "19-4005 TCX Stretch Limo (black)", note: "body colour not decided; black proposed for the sample"}
+  wash: {proposed: "garment washed (family blank)"}
+decorations:
+  - name: Cursed flame front print
+    method: {proposed: screen, note: "brief §3: 3 ink screens + halftone from the human-edited art"}
+    view: front
+    centre_from_cf_cm: 0
+    top_below_neck_cm: {proposed: 7}
+    width_cm: {proposed: 28, note: "art size not set; 28 cm wide on every size"}
+    height_cm: {proposed: 32}
+    colours:
+      - {name: "Ink 1", pantone: {proposed: "from the separated, human-edited art file"}}
+      - {name: "Ink 2", pantone: {proposed: "from the separated, human-edited art file"}}
+      - {name: "Ink 3", pantone: {proposed: "from the separated, human-edited art file"}}
+    spec:   # overrides of the screen-print method defaults (engine/family/methods.yaml) for a waffle body
+      separations: {proposed: "3 spot inks + halftone from the human-edited art; separations by the factory or Haki's separator"}
+      underbase: {proposed: "black body: white underbase under every ink, or discharge base; factory to advise for waffle"}
+      halftone: {proposed: "35-45 lpi on waffle (coarser than jersey: the cells break fine dots); test on the fabric first (BRIEF §2c)"}
+    notes:
+      - "Before the full sample: a placement test print, then one screen strike-off on the real waffle fabric (BRIEF §3)."
+revisions:
+  - {rev: Rev A, date: 8 Dec 2026, change: "Sample pack on the thermal family block; art placeholder until the edited art is uploaded."}
