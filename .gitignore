@@ -34,3 +34,6 @@ projects/*/STATUS.json
 **/agreements.json
 **/suppliers.json
 **/marks/*_gate.json
+
+# research mode: raw PLM exports stay local (public repo)
+projects/*/inputs/plm_sources.json

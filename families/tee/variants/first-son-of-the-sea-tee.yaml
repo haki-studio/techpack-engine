@@ -1,0 +1,59 @@
+# FIRST SON OF THE SEA TEE — RESEARCH-MODE variant of the tee family (engine/research.py). Built from the storefront
+# (https://haki-studios.com/products/first-son-of-the-sea-tee) and the sources in inbox/first-son-of-the-sea-tee/research.json, with no founder input.
+# Every number measured from a photo is {proposed: ...} -> amber [proposed — confirm] until a person confirms it.
+slug: first-son-of-the-sea-tee
+name: First Son of The Sea Tee
+style:
+  proposed: HAKI-TEE-FIRST-SON-OF-THE-SEA-TEE
+rev: Rev A
+date: 9 Dec 2026
+body:
+  colour:
+    proposed: White
+  hex: '#FFFFFF'
+  pantone:
+    proposed: match to the current bulk
+    note: 'photo colour #E4E4E4 is a screen guide only'
+  wash:
+    proposed: as the family blank
+decorations:
+- name: Front design
+  method:
+    value: dtg
+    source: storefront /products/first-son-of-the-sea-tee (description)
+  view: front
+  centre_from_cf_cm:
+    proposed: -0.5
+    note: measured from the storefront flat-lay photo
+  top_below_hps_cm:
+    proposed: 20.0
+    note: measured from the storefront flat-lay photo (garment top = HPS line)
+  width_cm:
+    proposed: 26.5
+    note: measured from the storefront flat-lay photo; photo scaled by the tee family chest at size M (57.8 cm flat), assuming the photo shows
+      a size M
+  height_cm:
+    proposed: 19.0
+    note: measured from the storefront flat-lay photo
+  artwork:
+    file: art/first-son-of-the-sea-tee_d1.jpg
+    label: PHOTO CROP from the storefront flat-lay (photo_00.jpg), not the production art file — send the art file with this pack
+  colours:
+  - name: 'Colour 1 (photo #909090)'
+    pantone:
+      proposed: match to the production art file
+  - name: 'Colour 2 (photo #7090B0)'
+    pantone:
+      proposed: match to the production art file
+  - name: 'Colour 3 (photo #707070)'
+    pantone:
+      proposed: match to the production art file
+  - name: 'Colour 4 (photo #707090)'
+    pantone:
+      proposed: match to the production art file
+  notes:
+  - 'Research mode: placement + size read from a product photo at an assumed size M (https://haki-studios.com/products/first-son-of-the-sea-tee).'
+revisions:
+- rev: Rev A
+  date: 9 Dec 2026
+  change: Research-mode pack for a product we already sell (storefront first-son-of-the-sea-tee); every photo-derived number is proposed.

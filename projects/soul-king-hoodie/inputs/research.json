@@ -1,0 +1,291 @@
+{
+ "slug": "soul-king-hoodie",
+ "mode": "research",
+ "handle": "soul-king-hoodie",
+ "store": "haki-studios.com",
+ "product_url": "https://haki-studios.com/products/soul-king-hoodie",
+ "garment": "hoodie",
+ "family": null,
+ "facts": [
+  {
+   "key": "title",
+   "label": "Product",
+   "value": "Soul King Hoodie",
+   "source": "storefront title",
+   "status": "stated"
+  },
+  {
+   "key": "garment",
+   "label": "Garment",
+   "value": "hoodie",
+   "source": "storefront product type + title",
+   "status": "stated"
+  },
+  {
+   "key": "colour",
+   "label": "Body colour",
+   "value": "Powder Blue",
+   "source": "storefront title / description",
+   "status": "stated"
+  },
+  {
+   "key": "thread",
+   "label": "Thread colour",
+   "value": "white",
+   "source": "storefront /products/soul-king-hoodie (description)",
+   "status": "stated"
+  },
+  {
+   "key": "fit",
+   "label": "Fit",
+   "value": "True to size",
+   "source": "storefront /products/soul-king-hoodie (description)",
+   "status": "stated"
+  },
+  {
+   "key": "fit",
+   "label": "Fit",
+   "value": "Boxy, slightly cropped fit",
+   "source": "storefront /products/soul-king-hoodie (description)",
+   "status": "stated"
+  },
+  {
+   "key": "gsm",
+   "label": "Fabric weight",
+   "value": "305 gsm",
+   "source": "storefront /products/soul-king-hoodie (description)",
+   "status": "stated"
+  },
+  {
+   "key": "composition",
+   "label": "Fabric",
+   "value": "100% cotton french terry",
+   "source": "storefront /products/soul-king-hoodie (description)",
+   "status": "stated"
+  },
+  {
+   "key": "knit",
+   "label": "Knit",
+   "value": "French terry",
+   "source": "storefront /products/soul-king-hoodie (description)",
+   "status": "stated"
+  },
+  {
+   "key": "method",
+   "label": "Decoration method",
+   "value": "embroidery",
+   "source": "storefront /products/soul-king-hoodie (description)",
+   "status": "stated"
+  },
+  {
+   "key": "stitches",
+   "label": "Stitch count (all embroidery)",
+   "value": 82000,
+   "source": "storefront /products/soul-king-hoodie (description)",
+   "status": "stated"
+  },
+  {
+   "key": "sizes",
+   "label": "Sizes sold",
+   "value": [
+    "XS",
+    "S",
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "source": "storefront variants",
+   "status": "stated"
+  },
+  {
+   "key": "factory",
+   "label": "Factory",
+   "value": "Mandy Luo",
+   "source": "PLM product (plm_sources.json)",
+   "status": "stated"
+  },
+  {
+   "key": "body_hex",
+   "label": "Body colour (photo)",
+   "value": "#ADBFDD",
+   "source": "photo photo_00.jpg (median of the body)",
+   "status": "proposed",
+   "note": "screen colour from a product photo: confirm against the physical standard / Pantone"
+  }
+ ],
+ "sources": [
+  {
+   "kind": "PLM file",
+   "name": "image.png",
+   "what": "attached to the comment \"Soul King Hoodie\"",
+   "source": "plm_sources.json"
+  },
+  {
+   "kind": "PLM file",
+   "name": "WhatsApp Video 2025-10-09 at 2.35.41 AM.mp4",
+   "what": "attached to the comment \"Use darker embroidery color\"",
+   "source": "plm_sources.json",
+   "feedback": "Use darker embroidery color"
+  },
+  {
+   "kind": "PLM file",
+   "name": "image.png",
+   "what": "attached to the comment \"Adjust position of back embroidery\"",
+   "source": "plm_sources.json",
+   "feedback": "Adjust position of back embroidery"
+  },
+  {
+   "kind": "PLM file",
+   "name": "image.png",
+   "what": "attached to the comment \"Adjust position of back embroidery\"",
+   "source": "plm_sources.json",
+   "feedback": "Adjust position of back embroidery"
+  },
+  {
+   "kind": "PLM product note",
+   "name": "note",
+   "what": "Sample 1: 9/5-9/10",
+   "source": "plm_sources.json"
+  },
+  {
+   "kind": "PLM product note",
+   "name": "note",
+   "what": "Preproduction Sample: 9/26-",
+   "source": "plm_sources.json"
+  }
+ ],
+ "photos": [
+  {
+   "file": "photo_00.jpg",
+   "src": "https://cdn.shopify.com/s/files/1/0579/8520/4359/files/Front_flat_lay_edited_square_ac2e65f7-9752-452b-9daf-674f4e3c3738.png",
+   "w": 2048,
+   "h": 2048
+  },
+  {
+   "file": "photo_01.jpg",
+   "src": "https://cdn.shopify.com/s/files/1/0579/8520/4359/files/DSC00794.jpg",
+   "w": 2000,
+   "h": 3001
+  },
+  {
+   "file": "photo_02.jpg",
+   "src": "https://cdn.shopify.com/s/files/1/0579/8520/4359/files/DSC00812.jpg",
+   "w": 2000,
+   "h": 2999
+  },
+  {
+   "file": "photo_03.jpg",
+   "src": "https://cdn.shopify.com/s/files/1/0579/8520/4359/files/DSC01100_7bbdc9d1-4964-4d78-a4e0-33fe66bca86f.jpg",
+   "w": 2000,
+   "h": 3000
+  },
+  {
+   "file": "photo_04.jpg",
+   "src": "https://cdn.shopify.com/s/files/1/0579/8520/4359/files/DSC00810.jpg",
+   "w": 2000,
+   "h": 2999
+  },
+  {
+   "file": "photo_05.jpg",
+   "src": "https://cdn.shopify.com/s/files/1/0579/8520/4359/files/DSC01068.jpg",
+   "w": 2000,
+   "h": 3000
+  },
+  {
+   "file": "photo_06.jpg",
+   "src": "https://cdn.shopify.com/s/files/1/0579/8520/4359/files/DSC00816.jpg",
+   "w": 2000,
+   "h": 3000
+  }
+ ],
+ "flatlay": {
+  "file": "photo_00.jpg",
+  "size_px": [
+   1200,
+   1200
+  ],
+  "bg": [
+   253,
+   253,
+   253
+  ],
+  "garment_px": [
+   153,
+   81,
+   1071,
+   1114
+  ],
+  "centre_x": 613,
+  "body_width_px": 901.0,
+  "underarm_px": null,
+  "torso": "with-sleeves",
+  "body_rgb": [
+   173,
+   191,
+   221
+  ],
+  "body_hex": "#ADBFDD",
+  "decorations": [
+   {
+    "px": [
+     692,
+     557,
+     755,
+     595
+    ],
+    "ink_px": 628,
+    "w_frac": 0.07103218645948946,
+    "h_frac": 0.04328523862375139,
+    "cx_frac": 0.12264150943396226,
+    "top_frac": 0.5283018867924528,
+    "colours": [
+     "#F0F0F0",
+     "#D0F0F0",
+     "#D0D0F0"
+    ],
+    "cm": {
+     "width_cm": 4.5,
+     "height_cm": 2.5,
+     "centre_from_cf_cm": 7.5,
+     "top_below_hps_cm": 31.5
+    }
+   }
+  ],
+  "neck_labels": [
+   {
+    "px": [
+     449,
+     202,
+     794,
+     454
+    ],
+    "ink_px": 11896,
+    "w_frac": 0.38401775804661487,
+    "h_frac": 0.2807991120976693,
+    "cx_frac": 0.009433962264150943,
+    "top_frac": 0.13429522752497225,
+    "colours": [
+     "#507090",
+     "#7090B0",
+     "#505090",
+     "#7070B0"
+    ],
+    "kind": "neck / hood area (shading + label)"
+   }
+  ]
+ },
+ "scale_note": "no family chart for this garment: photo scaled by an ASSUMED 60 cm flat body width (boxy size M); every cm value is a rough guide until the fit chart is in",
+ "open_questions": [
+  "Earlier sample feedback on record: \"Use darker embroidery color\" \u2014 was it carried into bulk? Put the corrected value in this pack.",
+  "Earlier sample feedback on record: \"Adjust position of back embroidery\" \u2014 was it carried into bulk? Put the corrected value in this pack.",
+  "Placement and size of every decoration were measured from a product photo (assumed size M): confirm against the production art file or a sample.",
+  "6 more storefront photos show the garment worn / in detail: check them for decorations not on the front flat-lay (back, sleeve, hem).",
+  "The storefront states 82,000 stitches of embroidery, but the front flat-lay shows only 11 cm\u00b2 of it: the main embroidery is elsewhere (back / hem / sleeve \u2014 see the other photos). Send its art file, position and size.",
+  "On a hoodie flat-lay the garment top is the hood peak, not the HPS: every 'below HPS' value on this sheet is measured from the hood peak \u2014 re-measure from the HPS.",
+  "Send the production art file (vector or 300 dpi at print size) \u2014 the pack carries a photo crop only."
+ ],
+ "created": "2026-12-09T18:44:28+00:00",
+ "api_cost_usd": 0.0,
+ "elapsed_s": 2.4
+}
