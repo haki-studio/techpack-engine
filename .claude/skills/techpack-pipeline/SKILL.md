@@ -38,39 +38,6 @@ A bigger frame does NOT help — frame size decides hoopings, not detail. What d
    claim traced accuracy from an upscale.
 4. Say on the spec page which reference the art came from (mockup / close-up) so the factory knows what was redrawn.
 
-## 0d. Research mode (a product we already sell, no founder input)
-Use it when the product is live on the storefront but has no pack. The inputs are only what we already hold: the
-public storefront JSON (photos, title, description, size option, tags), PLM (product, product_files, samples,
-sample notes) and any staff notes. There is no new key and nothing is written to Shopify or PLM.
-- One command: `python scripts/intake.py research <handle or product URL> [--source notes.md ...] [--no-plm] [--build]`.
-  - It exports PLM read-only to `inbox/<slug>/plm_sources.json` (`engine/research.py plm_export`, through `plm-read.sh`).
-  - It measures the first flat-lay (`measure_flatlay`) and writes `inbox/<slug>/research.json` + `open_questions.md`.
-  - It renders the research sheet RS1–RS3 (facts + sources / photo evidence / open questions).
-- **Family garment (tee, thermal):** it writes `families/<fam>/variants/<slug>.yaml` + `art/<slug>_d<k>.jpg`.
-  With `--build` it runs `family_build.py` and the result is the full pack.
-- **No family yet (hoodie, …):** it writes a plan with `mode: research` and `intake.py apply` makes `projects/<slug>/`.
-  That project holds a brief, the photos, research.json, the questions and the sheet. Build the pack from it as normal.
-- A plan row can also be written by hand: `{"slug": …, "mode": "research", "sources": ["<handle>", "plm.json", …]}`.
-  - `sources[0]` is the storefront handle; the rest are files.
-  - `mode` other than `new`/`research` is refused, and so is a research row without sources.
-- **Rules the code keeps, which you keep too:**
-  - Every number measured from a photo is `[proposed — confirm]` (amber).
-    - The scale is the family chest at M, or an ASSUMED 60 cm flat body when there is no family. It says so.
-    - On a hoodie the garment top is the hood peak, not the HPS.
-  - A fact is firm only when a source states it (storefront text/tag, PLM). Sizes are STATED (the storefront size
-    variants) and go into brief.md as sold, never the XS–3XL default. Body colour and Pantones are proposed.
-  - Public repo: PLM / staff free text is redacted line by line (money, PO, quantity: `$ ¥ USD RMB price cost quote PO /pc
-    per unit pcs`…) before any output, and every PLM-derived file (research.json, brief.md, open_questions.md, the sheet
-    PDF/PNGs) is git-ignored. Only the storefront photos + README of a research project are committed.
-  - Photos are fetched only from cdn.shopify.com or the store host; `HAKI_STORE` must be a bare hostname.
-  - Sources that disagree become a question, never a silent pick.
-  - Sample comments on PLM files ("a comment on …") become questions ("was it carried into bulk?").
-  - A stated stitch count far bigger than the front decoration means the main art is elsewhere. That becomes a question.
-- The open-questions list is the input to PLM `/techpack-review`. A research pack is not final until it is answered.
-- Cost: no Anthropic API call (photo reading is pixel maths), so $0 a pack and no `--no-api` flag is needed.
-  - Time: about 5–10 s a pack.
-  - If a model call is ever added, it must take `--no-api` and `USE_ANTHROPIC_API`, default off.
-
 ## 0c. Factory profile
 Read `factory.json` (repo root) via `factory.load()`: frames (`factory.largest_frame()` → `split_clip(frame=...)`),
 needles (thread limit), speed (machine hours). Never hard-code 360 x 360. Unconfirmed values are PROPOSED.
