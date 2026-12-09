@@ -32,6 +32,7 @@ import capstyle
 import research as RS
 INBOX = os.path.join(ROOT, "inbox")
 IMG = (".png", ".jpg", ".jpeg", ".webp")
+RESEARCH_OUTPUTS = ("research.json", "open_questions.md")   # research-mode files in inbox/<slug>/ (never notes_*)
 
 def inbox_images():
     """images directly in inbox/ and one level down (a subfolder = one product, folder name = slug)"""
@@ -66,7 +67,7 @@ _Auto-filled at intake {date}. Edit anything that's wrong; the build reads this 
 - Garment: {garment}
 - Fit block: {block}
 - Process: {process}
-{style}- Sizes: XS–3XL (default)
+{style}- Sizes: {sizes}
 - Shell fabric: [proposed — confirm]
 - Hardware / trims: [proposed — confirm]
 - Factory: 360 × 360 frames, 15-needle heads (default — change if different)
@@ -99,6 +100,12 @@ def refusals(plan):
                 miss = [x for x in srcs[1:] if not os.path.exists(x if os.path.isabs(x) else os.path.join(ROOT, x))]
                 if miss: out.append(f"REFUSED {pr.get('slug', '?')}: source file(s) not found: {', '.join(miss)}")
     return out
+
+def sizes_line(pr):
+    """the brief's size line: the sizes a source states (research mode: the storefront variants), else the default"""
+    s = pr.get("sizes")
+    if isinstance(s, list) and s: return ", ".join(map(str, s)) + f" ({pr.get('sizes_source') or 'stated'})"
+    return "XS–3XL (default)"
 
 def style_line(pr):
     if not pr.get("style"): return ""
@@ -134,6 +141,7 @@ def apply(plan_path):
         open(os.path.join(I, "brief.md"), "w").write(BRIEF.format(
             name=pr.get("name", slug), slug=slug, date=datetime.date.today().isoformat(), garment=pr.get("garment", "?"),
             block=pr.get("block", "unknown — needs a fit chart"), process=pr.get("process", "embroidery"), style=style_line(pr),
+            sizes=sizes_line(pr),
             elements=li(pr.get("elements", []), "to be inventoried"), ip=li(pr.get("ip_flags", []), "none seen"),
             assumptions=li(pr.get("assumptions", []), "none")))
         if not os.path.exists(os.path.join(P, "README.md")):
@@ -152,6 +160,7 @@ def apply(plan_path):
         dst_proj = next((pr["slug"] for pr in plan["products"] if any(os.path.relpath(os.path.join(ROOT, im["src"]), INBOX).startswith(f + os.sep) for im in pr.get("images", []))), None)
         for notes in glob.glob(os.path.join(src, "*.md")) + glob.glob(os.path.join(src, "*.txt")):
             dst_proj = next((pr["slug"] for pr in plan["products"] if any(os.path.relpath(os.path.join(ROOT, im["src"]), INBOX).startswith(f + os.sep) for im in pr.get("images", []))), None)
+            if os.path.basename(notes) in RESEARCH_OUTPUTS: continue      # research_inputs() already copied it as itself
             if dst_proj: shutil.copy(notes, os.path.join(ROOT, "projects", dst_proj, "inputs", "notes_" + os.path.basename(notes)))
         cu = os.path.join(src, "closeups")             # per-panel close-ups (techpack-pipeline §0b) -> inputs/closeups/
         if dst_proj and os.path.isdir(cu):
@@ -171,6 +180,8 @@ def research_inputs(pr, I):
     F = {f["key"]: f["value"] for f in rec["facts"]}
     pr.setdefault("name", F.get("title", slug)); pr.setdefault("garment", rec.get("garment") or "?")
     if "method" in F: pr.setdefault("process", F["method"])
+    if F.get("sizes"):                                   # stated by the storefront variants: never the XS–3XL default
+        pr.setdefault("sizes", F["sizes"]); pr.setdefault("sizes_source", "stated: storefront variants")
     pr.setdefault("images", [{"src": os.path.join("inbox", slug, p["file"]), "as": ("front_flatlay.jpg" if k == 0 else f"photo_{k:02d}.jpg")}
                              for k, p in enumerate(rec["photos"])])
     pr.setdefault("elements", [f"{d['kind']}: {d['cm']['width_cm']} × {d['cm']['height_cm']} cm (photo) [proposed — confirm]"
@@ -179,11 +190,17 @@ def research_inputs(pr, I):
         f"RESEARCH MODE: built from {rec['product_url']} + {len(rec['sources'])} PLM / staff source item(s); no founder input.",
         *[f"{f['label']}: {f['value']} ({f['source']})" + (" [proposed — confirm]" if f["status"] != "stated" else "") for f in rec["facts"]],
         *[f"OPEN: {q}" for q in rec["open_questions"]]]
-    for n in ("research.json", "open_questions.md", f"{slug}_research_sheet.pdf", "plm_sources.json"):
+    for n in ("research.json", "open_questions.md", f"{slug}_research_sheet.pdf"):   # the raw PLM export stays in inbox/
         src = os.path.join(INBOX, slug, n)
         if os.path.exists(src): shutil.copy(src, os.path.join(I, n))
     if os.path.isdir(os.path.join(INBOX, slug, "research_pages")):
         shutil.copytree(os.path.join(INBOX, slug, "research_pages"), os.path.join(I, "research_pages"), dirs_exist_ok=True)
+    # PUBLIC repo: everything above (and the brief apply() writes next) carries PLM-derived text, so it stays local.
+    # The root .gitignore covers the research-only names; brief.md is ignored here, per project, because a new-mode
+    # project's brief is committed as normal.
+    open(os.path.join(I, ".gitignore"), "w").write(
+        "# research mode (scripts/intake.py): PLM-derived files stay local, this repo is public\n"
+        + "".join(f"{x}\n" for x in ("brief.md", *RESEARCH_OUTPUTS, "*_research_sheet.pdf", "research_pages/", "plm_sources.json")))
     return rec
 
 def research_cmd(argv):

@@ -58,16 +58,32 @@ def handle_of(ref: str) -> str:
     return ref
 
 
+HOST_RX = re.compile(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
+IMAGE_HOSTS = ("cdn.shopify.com",)                     # + the store host itself (download())
+
+
+def check_store(store: str) -> str:
+    """HAKI_STORE / store= must be a bare hostname (no scheme, path, port, user or IP): it goes into every URL we fetch"""
+    if not isinstance(store, str) or not HOST_RX.fullmatch(store.lower()):
+        raise ResearchError(f"HAKI_STORE is not a hostname: {store!r}")
+    return store.lower()
+
+
 def fetch_product(handle: str, store: str = STORE, opener=urllib.request.urlopen) -> dict:
     """the public storefront JSON of one product (no key; the same data every shopper's browser gets)"""
-    url = f"https://{store}/products/{handle}.json"
+    url = f"https://{check_store(store)}/products/{handle}.json"
     with opener(urllib.request.Request(url, headers=UA), timeout=30) as r:
         return json.load(r)["product"]
 
 
-def download(url: str, dest: str, width: int = 1500, opener=urllib.request.urlopen) -> str:
+def download(url: str, dest: str, width: int = 1500, opener=urllib.request.urlopen, store: str = STORE) -> str:
+    """a storefront photo -> dest. https only, and only from cdn.shopify.com or the store host (the product JSON is
+    outside data: a src pointing anywhere else is refused, never fetched)."""
     u = url.split("?")[0] + f"?width={width}"
-    if urlparse(u).scheme != "https": raise ResearchError(f"refusing a non-https image link: {url}")
+    p = urlparse(u)
+    if p.scheme != "https": raise ResearchError(f"refusing a non-https image link: {url}")
+    if p.netloc.lower() != (p.hostname or "") or p.hostname not in (*IMAGE_HOSTS, check_store(store)):
+        raise ResearchError(f"refusing an image link off cdn.shopify.com / {store}: {url}")
     with opener(urllib.request.Request(u, headers=UA), timeout=60) as r, open(dest, "wb") as fh:
         fh.write(r.read())
     return dest
@@ -149,34 +165,50 @@ def parse_facts(product: dict) -> list[dict]:
     return uniq
 
 
+# PLM / staff free text can hold supplier money, PO numbers and order quantities. This repo is PUBLIC, so any line that
+# looks like one is dropped before it reaches research.json, the brief, the sheet or a question (review of PR #76).
+MONEY_RX = re.compile(r"[$¥€£]|\b(?:usd|rmb|cny|hkd|eur|gbp|prices?|priced|pricing|costs?|costing|quotes?|quoted|quotation|"
+                      r"po|p\.o\.|invoices?|deposit|moq|pcs)\b|/\s*(?:pc|pcs|piece|unit)\b|\bper\s+(?:unit|piece|pc)\b|"
+                      r"\b\d[\d,]*\s*(?:units|pieces)\b", re.I)
+REDACTED = "[line withheld: money / PO / quantity — see PLM]"
+
+
+def redact(text) -> str:
+    """drop every line of PLM / staff free text that names money, a PO or an order quantity (see MONEY_RX)"""
+    return "\n".join(REDACTED if MONEY_RX.search(ln) else ln for ln in str(text or "").splitlines())
+
+
 def load_sources(paths: list[str]) -> tuple[list[dict], list[dict]]:
     """caller-given local sources -> (facts, listing). JSON = a PLM export: {"product": {...}, "files": [...],
-    "samples": [...], "sample_notes": [...]} (any key may be missing); .md/.txt = staff notes (quoted, not parsed)."""
+    "samples": [...], "sample_notes": [...]} (any key may be missing); .md/.txt = staff notes (quoted, not parsed).
+    Every free-text field goes through redact() first: nothing money / PO / quantity shaped leaves this function."""
     facts, listing = [], []
     for p in paths:
         name = os.path.basename(p)
         if p.lower().endswith(".json"):
             d = json.load(open(p))
             pr = d.get("product") or {}
-            if pr.get("maker"): facts.append(fact("factory", "Factory", pr["maker"], f"PLM product ({name})"))
+            if pr.get("maker"): facts.append(fact("factory", "Factory", redact(pr["maker"]), f"PLM product ({name})"))
             for f_ in d.get("files") or []:
+                f_ = {**f_, "description": redact(f_.get("description")), "display_name": redact(f_.get("display_name"))}
                 desc = f_.get("description") or ""
                 m = re.search(r'a comment on "([^"]+)"', desc)
                 listing.append({"kind": "PLM file", "name": f_.get("display_name"),
                                 "what": (f"attached to the comment \"{m.group(1)}\"" if m else desc)[:160], "source": name,
                                 **({"feedback": m.group(1)} if m and "Subitems" in desc else {})})
             for s in d.get("samples") or []:
+                s = {**s, **{k: redact(s.get(k)) or None for k in ("name", "materials", "construction_notes", "outcome_notes")}}
                 listing.append({"kind": "PLM sample", "name": f"Sample {s.get('sample_number')}: {s.get('name') or ''}".strip(),
                                 "what": "; ".join(x for x in (s.get("materials"), s.get("construction_notes"), s.get("outcome_notes")) if x)[:200],
                                 "source": name})
-                if s.get("materials"): facts.append(fact("sample_materials", "Sample materials", s["materials"], f"PLM sample {s.get('sample_number')}"))
+                if s.get("materials") and s["materials"] != REDACTED: facts.append(fact("sample_materials", "Sample materials", s["materials"], f"PLM sample {s.get('sample_number')}"))
             for n in d.get("sample_notes") or []:
-                listing.append({"kind": "PLM sample note", "name": n.get("category") or "note", "what": (n.get("note") or "")[:200], "source": name})
-            for ln in (pr.get("notes") or "").splitlines():
+                listing.append({"kind": "PLM sample note", "name": n.get("category") or "note", "what": redact(n.get("note"))[:200], "source": name})
+            for ln in redact(pr.get("notes")).splitlines():
                 if ln.strip() and "over-broad UPDATE" not in ln:
                     listing.append({"kind": "PLM product note", "name": "note", "what": ln.strip()[:200], "source": name})
         else:
-            txt = open(p, encoding="utf-8", errors="replace").read().strip()
+            txt = redact(open(p, encoding="utf-8", errors="replace").read().strip())
             listing.append({"kind": "staff notes", "name": name, "what": txt[:400], "source": name})
     return facts, listing
 
@@ -342,7 +374,7 @@ def research(ref: str, root: str, sources: list[str] | None = None, store: str =
     photos = []
     for i, im in enumerate(product.get("images", [])[:12]):
         dest = os.path.join(inbox, f"photo_{i:02d}.jpg")
-        if not os.path.exists(dest): download(im["src"], dest, opener=opener)
+        if not os.path.exists(dest): download(im["src"], dest, opener=opener, store=store)
         photos.append({"file": os.path.basename(dest), "src": im["src"].split("?")[0], "w": im.get("width"), "h": im.get("height")})
     g = next((f["value"] for f in facts if f["key"] == "garment"), None)
     family = FAMILY_OF.get(g)

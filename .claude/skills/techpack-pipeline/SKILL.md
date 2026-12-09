@@ -57,7 +57,12 @@ sample notes) and any staff notes. There is no new key and nothing is written to
   - Every number measured from a photo is `[proposed — confirm]` (amber).
     - The scale is the family chest at M, or an ASSUMED 60 cm flat body when there is no family. It says so.
     - On a hoodie the garment top is the hood peak, not the HPS.
-  - A fact is firm only when a source states it (storefront text/tag, PLM). Body colour, Pantones and sizes are proposed.
+  - A fact is firm only when a source states it (storefront text/tag, PLM). Sizes are STATED (the storefront size
+    variants) and go into brief.md as sold, never the XS–3XL default. Body colour and Pantones are proposed.
+  - Public repo: PLM / staff free text is redacted line by line (money, PO, quantity: `$ ¥ USD RMB price cost quote PO /pc
+    per unit pcs`…) before any output, and every PLM-derived file (research.json, brief.md, open_questions.md, the sheet
+    PDF/PNGs) is git-ignored. Only the storefront photos + README of a research project are committed.
+  - Photos are fetched only from cdn.shopify.com or the store host; `HAKI_STORE` must be a bare hostname.
   - Sources that disagree become a question, never a silent pick.
   - Sample comments on PLM files ("a comment on …") become questions ("was it carried into bulk?").
   - A stated stitch count far bigger than the front decoration means the main art is elsewhere. That becomes a question.

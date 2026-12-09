@@ -17,13 +17,13 @@ TEE_JSON = {"id": 111, "handle": "test-sea-tee", "title": "Test Sea Tee", "produ
             "body_html": "<ul><li>Boxy, slightly cropped fit</li><li>Detailed DTG print</li><li>250 GSM, 100% cotton fabric</li></ul>",
             "tags": "bestseller, mandy, onepiece",
             "options": [{"name": "Size", "values": ["S", "M", "L", "XL"]}],
-            "images": [{"src": "https://cdn.example/tee0.jpg?v=1", "width": 1200, "height": 1200},
-                       {"src": "https://cdn.example/tee1.jpg", "width": 1200, "height": 1200}]}
+            "images": [{"src": "https://cdn.shopify.com/s/files/tee0.jpg?v=1", "width": 1200, "height": 1200},
+                       {"src": "https://cdn.shopify.com/s/files/tee1.jpg", "width": 1200, "height": 1200}]}
 HOOD_JSON = {"id": 222, "handle": "test-king-hoodie", "title": "Test King Hoodie", "product_type": "Hoodie",
              "body_html": "<p>Powder Blue w/ White Stitching<br>True to size<br>Boxy, slightly cropped fit<br>"
                           "305 GSM, 100% Cotton French Terry<br>82,000 stitch embroidery</p>",
              "tags": ["onepiece"], "options": [{"name": "Size", "values": ["S", "M", "L"]}],
-             "images": [{"src": "https://cdn.example/hood0.jpg", "width": 1200, "height": 1200}]}
+             "images": [{"src": "https://cdn.shopify.com/s/files/hood0.jpg", "width": 1200, "height": 1200}]}
 
 
 def tee_flatlay():
@@ -80,7 +80,7 @@ def test_handle_of_accepts_handles_and_product_links_and_refuses_junk():
 
 
 def test_download_refuses_a_non_https_link(tmp_path):
-    with pytest.raises(R.ResearchError): R.download("http://cdn.example/x.jpg", str(tmp_path / "x.jpg"), opener=lambda *a, **k: None)
+    with pytest.raises(R.ResearchError): R.download("http://cdn.shopify.com/x.jpg", str(tmp_path / "x.jpg"), opener=lambda *a, **k: None)
 
 
 def test_facts_from_the_storefront_carry_their_source():
@@ -221,3 +221,81 @@ def test_intake_apply_research_mode_builds_the_project_from_the_research_record(
     brief = (I / "brief.md").read_text()
     assert "RESEARCH MODE" in brief and "Garment: hoodie" in brief and "OPEN:" in brief and "305 gsm" in brief
     assert (I / "front_flatlay.jpg").exists() and (I / "research.json").exists() and (I / "research_pages" / "RS1.png").exists()
+
+
+# ---------------------------------------------------------------------------------------------- public-repo safety (PR #76 review)
+NEEDLES = ("12.40", "PO-1234", "500 pcs", "¥88", "RMB 61")
+LEAKY_PLM = {"product": {"name": "Test King Hoodie", "maker": "Mandy Luo",
+                         "notes": "Sample 1: 9/5-9/10\nQuote $12.40/pc, PO-1234\nbody 1 cm too short"},
+             "files": [{"file_type": "pdf", "display_name": "invoice.pdf", "description": "factory quote ¥88 per unit"}],
+             "samples": [{"sample_number": 1, "name": "S1", "materials": "305 gsm french terry\nRMB 61 /pc fabric cost",
+                          "construction_notes": "order 500 pcs after approval", "outcome_notes": "hood too deep"}],
+             "sample_notes": [{"category": "price", "note": "Quote $12.40/pc, PO-1234"}]}
+
+
+def test_redact_drops_money_po_and_quantity_lines_and_keeps_the_rest():
+    txt = "Quote $12.40/pc, PO-1234\nbody 1 cm too short\nRMB 61\n500 pcs\n¥88\n9 USD per unit\nhood too deep"
+    out = R.redact(txt).splitlines()
+    assert out[1] == "body 1 cm too short" and out[-1] == "hood too deep"
+    assert sum(ln == R.REDACTED for ln in out) == 5
+
+
+def test_plm_money_reaches_no_output_and_every_research_output_is_git_ignored(tmp_path):
+    """Fails before the fix: the PLM note 'Quote $12.40/pc, PO-1234' was copied word for word into research.json,
+    brief.md and open_questions.md under projects/<slug>/inputs/, which the root .gitignore un-ignores (public repo)."""
+    root = tmp_path / "root"; root.mkdir()
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    (root / ".gitignore").write_text(open(os.path.join(ROOT, ".gitignore")).read())
+    src = tmp_path / "plm_sources.json"; src.write_text(json.dumps(LEAKY_PLM))
+    notes = tmp_path / "staff.md"; notes.write_text("staff: hem tag is woven\nlast quote was $12.40/pc")
+    rec = R.research("test-king-hoodie", str(root), sources=[str(src), str(notes)], opener=opener_for(HOOD_JSON, hoodie_flatlay()))
+    R.render_sheet(rec, str(root))
+    p = tmp_path / "plan.json"
+    p.write_text(json.dumps({"products": [{"slug": "test-king-hoodie", "mode": "research", "sources": ["test-king-hoodie", str(src)]}]}))
+    r = _intake(root, "apply", str(p))
+    assert r.returncode == 0, r.stdout + r.stderr
+    rec_txt = json.dumps(rec, ensure_ascii=False)
+    assert not [n for n in NEEDLES if n in rec_txt]                         # the sheet PNG/PDF are drawn from rec
+    assert any(x["what"] == "body 1 cm too short" for x in rec["sources"])   # product knowledge still gets through
+    leaks = [str(f.relative_to(root)) for f in root.rglob("*") if f.is_file() and ".git" not in f.parts
+             and any(n.encode() in f.read_bytes() for n in NEEDLES)]
+    assert not leaks, leaks
+    I = root / "projects" / "test-king-hoodie" / "inputs"
+    assert not (I / "notes_open_questions.md").exists() and not (I / "plm_sources.json").exists()
+    plm_derived = [I / "brief.md", I / "research.json", I / "open_questions.md", I / "test-king-hoodie_research_sheet.pdf",
+                   *(I / "research_pages").glob("*.png")]
+    assert all(f.exists() for f in plm_derived)
+    rel = [str(f.relative_to(root)) for f in plm_derived]
+    chk = subprocess.run(["git", "-C", str(root), "check-ignore", *rel], capture_output=True, text=True)
+    assert sorted(chk.stdout.split()) == sorted(rel), f"not ignored: {set(rel) - set(chk.stdout.split())}"
+    photo = str((I / "front_flatlay.jpg").relative_to(root))                 # storefront photos are public: still committed
+    assert subprocess.run(["git", "-C", str(root), "check-ignore", photo]).returncode == 1
+
+
+def test_brief_sizes_are_the_stated_storefront_sizes_not_the_default(tmp_path):
+    rec = R.research("test-king-hoodie", str(tmp_path), opener=opener_for(HOOD_JSON, hoodie_flatlay()))
+    R.render_sheet(rec, str(tmp_path))
+    p = tmp_path / "plan.json"
+    p.write_text(json.dumps({"products": [{"slug": "test-king-hoodie", "mode": "research", "sources": ["test-king-hoodie"]}]}))
+    assert _intake(tmp_path, "apply", str(p)).returncode == 0
+    brief = (tmp_path / "projects" / "test-king-hoodie" / "inputs" / "brief.md").read_text()
+    assert "- Sizes: S, M, L (stated: storefront variants)" in brief and "XS–3XL" not in brief
+
+
+def test_download_only_fetches_from_the_shopify_cdn_or_the_store(tmp_path):
+    got = []
+    ok = lambda req, timeout=None: (got.append(req.full_url), Resp(b"x"))[1]
+    for good in ("https://cdn.shopify.com/s/files/a.jpg", "https://haki-studios.com/cdn/shop/files/a.jpg"):
+        R.download(good, str(tmp_path / "a.jpg"), opener=ok, store="haki-studios.com")
+    assert len(got) == 2
+    for bad in ("https://evil.example/a.jpg", "https://cdn.shopify.com.evil.example/a.jpg", "https://cdn.shopify.com@evil.example/a.jpg",
+                "https://cdn.shopify.com:8443/a.jpg", "https://169.254.169.254/latest/meta-data", "https://localhost/a.jpg"):
+        with pytest.raises(R.ResearchError): R.download(bad, str(tmp_path / "b.jpg"), opener=ok, store="haki-studios.com")
+    assert len(got) == 2                                                     # refused before any fetch
+
+
+@pytest.mark.parametrize("store", ["haki-studios.com/../x", "https://haki-studios.com", "evil.com:8080", "user@evil.com",
+                                   "127.0.0.1", "localhost", "", "a b.com", "evil.com/products"])
+def test_a_store_that_is_not_a_hostname_is_refused(store):
+    with pytest.raises(R.ResearchError): R.check_store(store)
+    with pytest.raises(R.ResearchError): R.fetch_product("x", store=store, opener=lambda *a, **k: pytest.fail("fetched"))

@@ -54,3 +54,18 @@ Both packs were rendered and checked by eye:
 - **Could-do:**
   - a hoodie family block, which would make hoodie research produce full packs;
   - measuring back flat-lays when the storefront has one.
+
+## Review fixes (REVIEW: CHANGES on 19e7ec0) — builder-techpack-research-mode-fix
+- **Blocker (public repo):** both layers. (a) PLM-derived outputs are git-ignored: root `.gitignore` covers the
+  research-only names (research.json, open_questions.md, *_research_sheet.pdf, research_pages/); brief.md is ignored by a
+  per-project `inputs/.gitignore` that research mode writes, because a new-mode brief is still committed as normal
+  (12 tracked briefs). Soul-king's research outputs untracked (`git rm --cached`); only photos + README stay. Raw
+  plm_sources.json is no longer copied into the project. (b) `research.redact()` drops every PLM/staff line that names
+  money, a PO or a quantity before it reaches any output. Test feeds `Quote $12.40/pc, PO-1234` (and ¥/RMB/pcs lines)
+  and asserts no file holds it and `git check-ignore` covers every PLM-derived path; red on 19e7ec0, green now.
+- download(): https + cdn.shopify.com or the store host only; HAKI_STORE must be a bare hostname (check_store).
+- brief.md sizes = the stated storefront sizes; XS–3XL only when nothing states them.
+- notes_open_questions.md no longer made (apply skips research outputs when copying inbox notes).
+- SKILL §0d: sizes stated; redaction, ignore and host rules written down.
+- Caveat: the earlier commit 19e7ec0 still holds the soul-king files in the PR's history (reviewer found them clean).
+- Tests: test_research 30/30; full suite 953 pass, 12 fail (labelsheet/koi_care_label, same as main).
