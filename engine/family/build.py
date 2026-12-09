@@ -19,11 +19,29 @@ def family_dir_of(variant_path):
     return d
 
 
+THERMAL_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "families", "thermal")
+
+
+def thermal_module():
+    """families/thermal/thermal_family.py (block, K1/K2/Q1 pages, F1 labels): imported on first use, never for a tee
+    (it imports this module, so a top-level import would be circular)"""
+    if "thermal_family" not in sys.modules:
+        if THERMAL_DIR not in sys.path: sys.path.insert(0, THERMAL_DIR)
+        import thermal_family  # noqa: F401
+    return sys.modules["thermal_family"]
+
+
+def thermal_spec(family_dir, variant_path, **kw):
+    return thermal_module().ThermalSpec(family_dir, variant_path, **kw)
+
+
 def page_set(spec):
     fam = val(spec.tree.get("family"))
     if fam == "tee":
         from . import tee_pages
         return tee_pages.pages(spec)
+    if fam == "thermal":
+        return thermal_module().pages(spec)
     raise SpecError(f"family '{fam}' has no page set yet (see docs/FAMILIES.md)")
 
 
@@ -74,6 +92,8 @@ def write_pdf(svgs, path):
 def build(variant_path, out_root=None, png=True, family_dir=None, fam_override=None, td=None):
     fdir = family_dir or family_dir_of(variant_path)
     spec = Spec(fdir, variant_path, fam_override=fam_override)
+    if val(spec.tree.get("family")) == "thermal":          # its own Spec: the F1 labels for the thermal-only keys
+        spec = thermal_spec(fdir, variant_path, fam_override=fam_override)
     revs = rev_gate(spec)                                # rev log must agree with the chart before any page is drawn
     out = os.path.join(out_root or os.path.join(fdir, "out"), spec.slug)
     os.makedirs(os.path.join(out, "pages"), exist_ok=True)

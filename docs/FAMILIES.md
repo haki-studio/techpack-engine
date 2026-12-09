@@ -91,22 +91,26 @@ No prices, quantities or our numbers appear on any page (tested).
 
 A knit-top family built on the tee block. `families/thermal/family.yaml` is the block (set-in long sleeve, rib neck /
 cuffs / hem, chart XS-3XL in cm with tolerances); a product is one variant yaml (pilot:
-`variants/cursed-flame-sample.yaml`). Build: `python3 families/thermal/build_pack.py <variant.yaml> [--out DIR]`.
+`variants/cursed-flame-sample.yaml`). Build like a tee: `python3 scripts/family_build.py families/thermal/variants/<slug>.yaml`
+(the PLM button / dispatch path); `families/thermal/build_pack.py` does the same and also clears last build's PNGs.
 
 - **Pages:** T1-T4 as the tee (T3 prints the family's own `pom_chart.tolerance_note`) · **K1** fabric + rib (waffle
   blank, one row per rib with its height read from the chart: neck N, cuff Q, hem R; fabric tests) · **K2** seams with
   an ISO 4915 stitch class per seam (`stitch_schedule`, classes declared in `iso_4915`: 301/401/504/514/602/605) ·
-  T5 knit BOM (rib rows, tape, thread) · T6 the Haki standard labels (same files as the tee) · D1..Dn · T7 · T8 ·
+  T5 knit BOM (rib rows, tape, thread) · T6 the Haki standard labels (same files as the tee) · D1..Dn (each followed by its P page when the decoration has `print_page:`) · T7 · T8 ·
   **Q1** final inspection (`quality`: AQL 0 / 2.5 / 4.0, ISO 2859-1 sampling plans, critical / major / minor defects) ·
   F1 · R1.
 - **One number, one place:** the cuff + hem rib heights are chart Q + R; `block.sleeve_hem_cm` / `body_hem_cm` must
   equal them or the build stops. Construction text says "chart Q (T3)", never a typed cm.
 - **Amber:** the chart, tolerances, fabric (100 % cotton, 260 gsm; retail range 240-285 gsm), ribs, stitch classes,
   AQL level and defect lists are Haki proposals until the factory confirms. Only the AQL numbers come from the brief.
-- **Engine follow-up:** `engine/family/build.py` (`page_set`) and `Spec.flat()` only know the tee, so the thermal pack
-  builds through `families/thermal/build_pack.py` (it subclasses `Spec` + `TeeFlat` and reuses the tee page
-  functions). When the engine dispatches `family: thermal` to `thermal_family.pages` / `ThermalSpec`, the extra script
-  can go.
+- **Engine dispatch:** `engine/family/build.py` sends `family: thermal` to `families/thermal/thermal_family.py`
+  (`page_set` -> `pages()`, `build` -> `ThermalSpec`, `Spec.flat` -> `ThermalFlat`); imported lazily, so a tee build
+  never loads it (tee page SVGs byte-identical, tests/test_thermal_dispatch.py). Thermal-only T4 anchors (the cuff) live
+  in `thermal_family.AREA_POS`, not in the tee's.
+- **Print file (P1):** the cursed-flame variant's `print_page:` points at `variants/print/cursed-flame/`, which holds
+  PLACEHOLDER art (the synthetic print-page fixture art, stamped PLACEHOLDER) until the real human-edited flame file and
+  its separations land. Swap the files (or the JSON paths) and delete `make_placeholder_art.py` then.
 
 ## Hats: pick a style from the catalogue
 
