@@ -34,3 +34,13 @@ projects/*/STATUS.json
 **/agreements.json
 **/suppliers.json
 **/marks/*_gate.json
+
+# research mode: raw PLM exports stay local (public repo)
+projects/*/inputs/plm_sources.json
+# research mode: PLM-derived outputs stay local too (public repo; PR #76 review). brief.md is ignored per project by
+# the projects/<slug>/inputs/.gitignore that research mode writes (a new-mode brief is committed as normal).
+projects/*/inputs/research.json
+projects/*/inputs/open_questions.md
+projects/*/inputs/notes_open_questions.md
+projects/*/inputs/*_research_sheet.pdf
+projects/*/inputs/research_pages/
