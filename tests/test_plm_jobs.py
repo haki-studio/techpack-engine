@@ -399,3 +399,16 @@ def test_fail_refused_409_is_not_resent(fake, env):
     mine = [c["action"] for c in fake.calls[n:] if c["id"] == row["id"]]
     assert mine == ["fail"], mine
     assert fake.row(row["id"])["request_status"] == "claimed"
+
+
+# ---- N2 key probe: PASS only when PLM accepts the secret, never claims, never prints the secret ----------------
+
+def test_probe_passes_with_the_right_secret_and_claims_nothing(fake):
+    ok, why = plm_jobs.Client(fake.base, SECRET).probe()
+    assert ok and SECRET not in why
+    assert "claim" not in actions(fake)
+
+
+def test_probe_fails_with_a_wrong_secret(fake):
+    ok, why = plm_jobs.Client(fake.base, "x" * 40).probe()
+    assert not ok and "401" in why

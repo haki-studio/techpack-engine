@@ -204,6 +204,17 @@ class Client:
     def claim(self, worker):
         return self.post({"action": "claim", "worker": worker}).get("job")
 
+    def probe(self):
+        """key check, no side effect: an action PLM does not know. The route checks the secret BEFORE it reads the
+        body, so 401 = the secret is wrong; 400 (body refused) = the secret was accepted. Nothing is claimed or written."""
+        try:
+            self.post({"action": "probe"})
+        except ApiError as e:
+            if e.status == 400:
+                return True, "secret accepted"
+            return False, f"HTTP {e.status}"
+        return True, "secret accepted"
+
     # every call after the claim echoes the claim's attempt: PLM answers 409 when another run has taken the request
     @staticmethod
     def _body(action, rid, attempt, **fields):
@@ -739,7 +750,7 @@ class Worker:
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     ap = argparse.ArgumentParser(description="hakibox worker for PLM's Make tech pack queue")
-    ap.add_argument("cmd", choices=("tick", "config", "status"))
+    ap.add_argument("cmd", choices=("tick", "config", "status", "probe"))
     ap.add_argument("--dry-run", action="store_true", help="no side effects at all")
     ap.add_argument("--no-api", action="store_true", help="no Anthropic usage: no model builder sessions")
     ap.add_argument("--config", default=None)
@@ -760,6 +771,10 @@ def main(argv=None):
     if a.cmd == "config":
         print(json.dumps(describe_config(cfg), indent=1))
         return 0
+    if a.cmd == "probe":   # N2 key probe (keys.py landed N2): one call, no claim, no write; only PASS/FAIL is printed
+        ok, why = Client(cfg["PLM_URL"], cfg["secret"]).probe()
+        print(f"PROBE {'PASS' if ok else 'FAIL'} {why}")
+        return 0 if ok else 1
     if not use_model:
         print("[WARNING] Anthropic API disabled — using mock responses (no model builder sessions; family builds only)",
               flush=True)
