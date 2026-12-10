@@ -7,12 +7,15 @@ LESSONS E15). Run after kjstitch / kjsoot / kjcompare (it calls kjpages.build tw
   out/factory/leak_gate.json                           red-then-green text gate on the rendered PDFs + README
   out/Konpeito jeans - <REV> - FACTORY BRIEF.pdf/.png  the one-page brief (engine/factory_brief.py, LESSONS E17); also page 1 of the SUMMARY
   out/factory_spec.json                                the brief's key specs, structured (for the factory readback)
+usage: python3 kjfactory.py [--upload | --dry-run]   --upload sends the INTERNAL full pack + the FACTORY BRIEF to the
+  private Supabase bucket `techpacks` after every gate passed (engine/storage_upload.py, LESSONS E18); off by default
 """
-import os, json, shutil, subprocess, zipfile
+import os, sys, json, shutil, subprocess, zipfile
 import cairosvg
 from pypdf import PdfWriter, PdfReader
 import factory_copy as FC
 import factory_brief as FBR
+import storage_upload as SU
 from factory_copy import Page, FACTORY, INTERNAL
 import kjpages as P
 from kjcore import REV, SIZES, STYLE, DATE
@@ -296,5 +299,10 @@ def build():
     print("reference zip", REFZIP, os.path.getsize(REFZIP) // 1024, "kB; internal", INTERNAL_PDF)
 
 
+SLUG = "konpeito-jeans"
+
+
 if __name__ == "__main__":
-    build()
+    up = SU.from_argv(sys.argv[1:])          # --upload without env exits 2 here, before the build
+    build()                                  # every gate asserts: a red gate never reaches the upload
+    up.finish(SLUG, [INTERNAL_PDF, FBR.brief_paths("out", TITLE, REV)["pdf"]])
