@@ -1,0 +1,88 @@
+"""spec_export: the geometry + label facts a downstream check reads (engine/spec_export.py). Numbers must equal the
+objects the pack pages are drawn from; a label asset must exist; the build writes the file next to the PDF."""
+import json, os, sys
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [os.path.join(ROOT, "engine")]
+import spec_export as SE                        # noqa: E402
+from family.spec import Spec                    # noqa: E402
+
+TEE = os.path.join(ROOT, "families", "tee")
+THERMAL = os.path.join(ROOT, "families", "thermal")
+TEES = ["alabasta", "first-son-of-the-sea-tee", "from-the-shadows"]
+
+
+def tee_spec(slug): return Spec(TEE, os.path.join(TEE, "variants", slug + ".yaml"))
+
+
+@pytest.mark.parametrize("slug", TEES)
+def test_elements_match_the_geometry_the_pack_draws(slug):
+    sp = tee_spec(slug); d = SE.export_spec(sp, now="T")
+    assert d["schema_version"] == 1 and d["style"] == sp.slug and d["generated_at"] == "T"
+    assert len(d["elements"]) == len(sp.decorations) >= 1
+    panels = {p["id"]: p for p in d["panels"]}
+    for el, deco in zip(d["elements"], sp.decorations):
+        x0, y0, x1, y1 = deco.box_mm(sp.base)
+        assert el["width_mm"] == pytest.approx(x1 - x0, abs=0.01) and el["height_mm"] == pytest.approx(y1 - y0, abs=0.01)
+        assert el["area_mm2"] == pytest.approx((x1 - x0) * (y1 - y0), abs=0.5)
+        pid = "back_body" if deco.view == "back" else "front_body"
+        poly = sp.flat(sp.base).body(deco.view == "back")
+        assert el["panel"] == pid and el["panel_area_mm2"] == pytest.approx(poly.area, abs=0.01)
+        assert el["share"] == pytest.approx(el["area_mm2"] / el["panel_area_mm2"], abs=1e-4)
+        assert 0 < el["share"] < 1 and panels[pid]["area_mm2"] == el["panel_area_mm2"]
+        assert set(el["by_size"]) == set(sp.sizes)
+
+
+def test_panel_areas_grow_with_size():
+    d = SE.export_spec(tee_spec("alabasta"))
+    for p in d["panels"]:
+        a = [p["by_size"][s] for s in d["sizes"]]
+        assert a == sorted(a) and a[0] > 0
+
+
+def test_labels_carry_type_asset_fonts_position_and_size():
+    d = SE.export_spec(tee_spec("alabasta")); L = {l["key"]: l for l in d["labels"]}
+    assert {l["type"] for l in d["labels"]} >= {"main", "care", "hangtag"}
+    care = L["care"]
+    assert care["logo_asset_exists"] and care["size_mm"] == [30.0, 65.0]
+    assert "NeueMetana-ExtraBold" in care["fonts"] and any("MADE IN CHINA" in x for x in care["text_lines"])
+    assert care["position"] and "side seam" in care["position"]
+    main = L["main"]
+    assert main["size_mm"] == [65.0, 20.0] and main["logo_asset_exists"]
+    assert main["text_extractable"] is False        # outlined art: stated, not invented
+    assert L["hang_tag"]["position"]
+
+
+def test_missing_label_asset_is_reported_not_hidden():
+    sp = tee_spec("alabasta"); sp.tree["labels"]["care"]["artwork"] = "assets/labels/nope.pdf"
+    care = {l["key"]: l for l in SE.export_spec(sp)["labels"]}["care"]
+    assert care["logo_asset_exists"] is False and care["fonts"] == []
+
+
+def test_thermal_variant_exports():
+    sys.path.insert(0, THERMAL)
+    import thermal_family as TF                 # noqa: E402
+    sp = TF.ThermalSpec(THERMAL, os.path.join(THERMAL, "variants", "cursed-flame-sample.yaml"))
+    d = SE.export_spec(sp)
+    assert d["family"] == "thermal" and d["elements"] and d["labels"]
+
+
+def test_write_cli_roundtrip(tmp_path):
+    path, data = SE.export_variant(os.path.join(TEE, "variants", "alabasta.yaml"), out_dir=str(tmp_path))
+    assert os.path.basename(path) == "spec_export.json"
+    assert json.load(open(path))["style"] == "alabasta" == data["style"]
+
+
+def test_project_export_reads_the_shell_and_picks_the_care_label():
+    d = SE.project_export(os.path.join(ROOT, "projects", "moon"))
+    L = {l["key"]: l for l in d["labels"]}
+    assert d["elements"] == [] and "not exported" in d["elements_status"]
+    assert L["care"]["shell_composition"] and L["care"]["logo_asset_exists"]
+    assert L["main"]["size_mm"] == [65.0, 20.0]
+
+
+def test_build_hook_writes_spec_export_next_to_the_pdf(tmp_path):
+    from family import build as B
+    r = B.build(os.path.join(TEE, "variants", "alabasta.yaml"), out_root=str(tmp_path), png=False)
+    assert os.path.exists(r["spec_export"]) and os.path.dirname(r["spec_export"]) == r["out"]
