@@ -132,6 +132,8 @@ def build(variant_path, out_root=None, png=True, family_dir=None, fam_override=N
     with open(raw, "wb") as fh: w.write(fh)
     shrink(raw, final); os.remove(raw)
     res = dict(spec=spec, pdf=final, pages=listing, out=out, rev_gate=revs, supplier=(sg_rows, sg_flags))
+    import spec_export                                   # out/<slug>/spec_export.json: elements, panels, labels as data (engine/spec_export.py)
+    res["spec_export"] = spec_export.write(spec_export.export_spec(spec), out)
     if tdi:
         sheet = td_sheet_svgs; res["td_trace"] = td_trace
         res["td_sheet"] = write_pdf(sheet, os.path.join(out, f"{spec.slug}_td_comment_sheet_Rev{tdi.rev}.pdf"))
