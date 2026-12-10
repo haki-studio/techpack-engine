@@ -26,6 +26,8 @@ not metered per pack, so it is sent as unknown (left out) unless the build wrote
 measured "cost_usd".
 
   plm_jobs.py tick [--dry-run] [--no-api] [--config PATH] [--max-active N] [--build-hours H]
+  plm_jobs.py request --product-id UUID   queue one flagged TEST pack (plm#3134), no person; timer: techpack-plm-nightly
+  plm_jobs.py timings           the last 20 timing lines (request + done, minutes per stage)
   plm_jobs.py config            show the config with the secret redacted (set / length only)
   plm_jobs.py status            the jobs this box holds
 
@@ -203,6 +205,10 @@ class Client:
 
     def claim(self, worker):
         return self.post({"action": "claim", "worker": worker}).get("job")
+
+    def request(self, product_id, worker, mode="research", notes=""):
+        """Queue a TEST request the way the button does (plm#3134: test:true, flagged agent-test, 6 per 24 h). -> {ok, id}"""
+        return self.post({"action": "request", "test": True, "product_id": product_id, "mode": mode, "notes": notes, "worker": worker})
 
     def probe(self):
         """key check, no side effect: an action PLM does not know. The route checks the secret BEFORE it reads the
@@ -447,6 +453,25 @@ class Worker:
             os.remove(self._path("active", rec["id"]))
         except FileNotFoundError:
             pass
+        self.record_timing(rec)
+
+    def record_timing(self, rec):
+        """One line per finished job in <state>/plm-timings.jsonl: minutes claim->finish and per stage. Never raises."""
+        try:
+            t0, t1 = _parse_utc(rec["claimed_at"]), _parse_utc(rec["finished_at"])
+            marks = sorted([(_parse_utc(v), k) for k, v in (rec.get("stage_times") or {}).items()] + [(t1, "end")])
+            stages, prev, prev_name = {}, t0, "claim"
+            for t, name in marks:
+                stages[prev_name] = round(stages.get(prev_name, 0) + (t - prev).total_seconds() / 60, 2)
+                prev, prev_name = t, name
+            line = {"id": rec["id"], "slug": rec.get("slug"), "test": (rec.get("inputs") or {}).get("source") == "agent-test",
+                    "outcome": rec.get("outcome"), "claimed_at": rec["claimed_at"], "finished_at": rec["finished_at"],
+                    "minutes": round((t1 - t0).total_seconds() / 60, 2), "stage_minutes": stages, "kind": "done"}
+            os.makedirs(self.state_root, exist_ok=True)
+            with open(os.path.join(self.state_root, "plm-timings.jsonl"), "a") as f:
+                f.write(json.dumps(line) + "\n")
+        except Exception as e:  # noqa: BLE001
+            self.say(f"timing not recorded: {e}")
 
     def active(self):
         out = []
@@ -494,6 +519,8 @@ class Worker:
                 return False
             self.say(f"progress not delivered ({e})")
             return True
+        if stage:   # first time each stage is seen: minutes per stage for GOAL-10-minute-pack
+            rec.setdefault("stage_times", {}).setdefault(stage[:40], _utc(self.now()))
         rec["last_progress"], rec["last_progress_at"] = sig, _utc(self.now())
         if os.path.exists(self._path("active", rec["id"])):
             self.save(rec)
@@ -751,14 +778,22 @@ class Worker:
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     ap = argparse.ArgumentParser(description="hakibox worker for PLM's Make tech pack queue")
-    ap.add_argument("cmd", choices=("tick", "config", "status", "probe"))
+    ap.add_argument("cmd", choices=("tick", "config", "status", "probe", "request", "timings"))
     ap.add_argument("--dry-run", action="store_true", help="no side effects at all")
     ap.add_argument("--no-api", action="store_true", help="no Anthropic usage: no model builder sessions")
     ap.add_argument("--config", default=None)
+    ap.add_argument("--product-id", default=os.environ.get("TECHPACK_TEST_PRODUCT_ID"), help="request: the PLM product to queue a test pack for")
+    ap.add_argument("--mode", default="research", choices=("research", "new"))
     ap.add_argument("--max-active", type=int, default=int(os.environ.get("TECHPACK_PLM_MAX_ACTIVE", "1")))
     ap.add_argument("--build-hours", type=float, default=float(os.environ.get("TECHPACK_PLM_BUILD_HOURS", "5")))
     a = ap.parse_args(argv)
     use_model = model_enabled(argv)
+    if a.cmd == "timings":   # the test timings, one line each (read-only, no config needed)
+        w = Worker(Client("https://unused.invalid", ""), dry_run=True)
+        p = os.path.join(w.state_root, "plm-timings.jsonl")
+        for ln in (open(p).read().splitlines()[-20:] if os.path.exists(p) else []):
+            print(ln)
+        return 0
     if a.cmd == "status":
         w = Worker(Client("https://unused.invalid", ""), dry_run=True)
         for r in w.active() if os.path.isdir(w.dir) else []:
@@ -776,6 +811,24 @@ def main(argv=None):
         ok, why = Client(cfg["PLM_URL"], cfg["secret"]).probe()
         print(f"PROBE {'PASS' if ok else 'FAIL'} {why}")
         return 0 if ok else 1
+    if a.cmd == "request":   # nightly test: queue one flagged test pack, remember when (the next tick builds it)
+        if not a.product_id or not UUID_RE.match(a.product_id):
+            print("request: pass --product-id <PLM product uuid> (or set TECHPACK_TEST_PRODUCT_ID)", file=sys.stderr)
+            return 2
+        if a.dry_run:
+            print(f"DRY-RUN would queue a test pack for product {a.product_id}")
+            return 0
+        w = Worker(Client(cfg["PLM_URL"], cfg["secret"]), dry_run=True)
+        try:
+            res = w.client.request(a.product_id, w.worker_name, mode=a.mode, notes="nightly timing (GOAL-10-minute-pack)")
+        except ApiError as e:
+            print(f"REQUEST FAIL HTTP {e.status} {_tail(str(e), 200)}")
+            return 1
+        os.makedirs(w.state_root, exist_ok=True)
+        with open(os.path.join(w.state_root, "plm-timings.jsonl"), "a") as f:
+            f.write(json.dumps({"kind": "request", "id": res.get("id"), "product_id": a.product_id, "requested_at": _utc(w.now())}) + "\n")
+        print(f"REQUEST OK {res.get('id')}")
+        return 0
     if not use_model:
         print("[WARNING] Anthropic API disabled — using mock responses (no model builder sessions; family builds only)",
               flush=True)

@@ -434,3 +434,31 @@ def test_probe_fails_on_an_error_status(code):
 def test_probe_fails_when_the_server_is_unreachable():
     ok, why = plm_jobs.Client("http://127.0.0.1:9", SECRET, timeout=2).probe()
     assert not ok and "HTTP 0" in why
+
+
+# ---- N. test request + timings ----------------------------------------------------------------------------------
+def test_request_posts_a_flagged_test_and_records_it(env, tmp_path, monkeypatch, capsys):
+    sent = []
+    monkeypatch.setattr(plm_jobs.Client, "post", lambda self, payload: sent.append(payload) or {"ok": True, "id": "7" * 8 + "-0000-4000-8000-" + "1" * 12})
+    cfgf = tmp_path / "c.env"
+    sec = tmp_path / "s.env"
+    sec.write_text("CRON_SECRET=" + SECRET + "\n"); sec.chmod(0o600)
+    cfgf.write_text(f"PLM_URL=http://127.0.0.1:1\nPLM_SECRET_FILE={sec}\n"); cfgf.chmod(0o600)
+    monkeypatch.setenv("TECHPACK_STATE", env["state"])
+    pid = "22222222-2222-4222-8222-222222222222"
+    assert plm_jobs.main(["request", "--config", str(cfgf), "--product-id", pid]) == 0
+    assert sent[0]["action"] == "request" and sent[0]["test"] is True and sent[0]["product_id"] == pid
+    assert "REQUEST OK" in capsys.readouterr().out
+    line = json.loads(open(os.path.join(env["state"], "plm-timings.jsonl")).read().splitlines()[-1])
+    assert line["kind"] == "request" and line["product_id"] == pid
+    assert SECRET not in json.dumps(sent) + json.dumps(line)
+    assert plm_jobs.main(["request", "--config", str(cfgf), "--product-id", "nope"]) == 2
+
+
+def test_finished_job_writes_minutes_per_stage(fake, env):
+    fake.seed("Alabasta Tee")
+    worker(fake, env, Stub(env)).tick()
+    lines = [json.loads(x) for x in open(os.path.join(env["state"], "plm-timings.jsonl")).read().splitlines()]
+    [d] = [x for x in lines if x["kind"] == "done"]
+    assert d["outcome"] == "delivered" and d["test"] is False
+    assert d["minutes"] >= 0 and "building" in d["stage_minutes"] and set(d["stage_minutes"]) <= {"claim", "building", "delivering", "delivered", "end"} | set(d["stage_minutes"])
