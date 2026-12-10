@@ -210,10 +210,11 @@ class Client:
         try:
             self.post({"action": "probe"})
         except ApiError as e:
-            if e.status == 400:
+            # only PLM's own schema refusal counts: a 400 from an edge or proxy never reached the app
+            if e.status == 400 and "discriminator" in str(e.body).lower():
                 return True, "secret accepted"
             return False, f"HTTP {e.status}"
-        return True, "secret accepted"
+        return False, "unexpected success"   # PLM never accepts an unknown action
 
     # every call after the claim echoes the claim's attempt: PLM answers 409 when another run has taken the request
     @staticmethod
