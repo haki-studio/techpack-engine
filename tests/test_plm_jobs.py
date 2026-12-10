@@ -399,3 +399,38 @@ def test_fail_refused_409_is_not_resent(fake, env):
     mine = [c["action"] for c in fake.calls[n:] if c["id"] == row["id"]]
     assert mine == ["fail"], mine
     assert fake.row(row["id"])["request_status"] == "claimed"
+
+
+# ---- N2 key probe: PASS only when PLM accepts the secret, never claims, never prints the secret ----------------
+
+def test_probe_passes_with_the_right_secret_and_claims_nothing(fake):
+    ok, why = plm_jobs.Client(fake.base, SECRET).probe()
+    assert ok and SECRET not in why
+    assert "claim" not in actions(fake)
+
+
+def test_probe_fails_with_a_wrong_secret(fake):
+    ok, why = plm_jobs.Client(fake.base, "x" * 40).probe()
+    assert not ok and "401" in why
+
+
+@pytest.mark.parametrize("code", [500, 403, 404])
+def test_probe_fails_on_an_error_status(code):
+    import http.server, threading
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.send_response(code); self.send_header("content-length", "2"); self.end_headers(); self.wfile.write(b"{}")
+        def log_message(self, *a): pass
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        ok, why = plm_jobs.Client(f"http://127.0.0.1:{srv.server_address[1]}", SECRET).probe()
+    finally:
+        srv.shutdown()
+    assert not ok and str(code) in why
+
+
+def test_probe_fails_when_the_server_is_unreachable():
+    ok, why = plm_jobs.Client("http://127.0.0.1:9", SECRET, timeout=2).probe()
+    assert not ok and "HTTP 0" in why
