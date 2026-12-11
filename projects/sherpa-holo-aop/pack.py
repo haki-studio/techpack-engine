@@ -17,7 +17,7 @@ import fleece_aop as FL                      # the Pixel Sky block, print shell 
 TR = FL.TRIMS; TW = FL.TW                    # trim colours (inputs/trims.json): founder pick 11 Dec 2026 = all black
 CO, CI = TR["collar_outer"]["name"], TR["collar_inner"]["name"]
 
-STYLE = FL.STYLE; REV = "Rev A"; DATE = "11 Dec 2026"; NAME = FL.NAME
+STYLE = FL.STYLE; REV = FL.REV; DATE = FL.pack_date(); NAME = FL.NAME
 SHT.FOOT = f"HAKI STUDIOS · {NAME} · {STYLE} · {REV} · {DATE}"
 PROP = "#8A5A00"; ALT = "#F5F2EC"
 OUT = "out"; PG = f"{OUT}/pages"; os.makedirs(PG, exist_ok=True)
@@ -169,7 +169,7 @@ def p_pieces():
         o.append(t(cx[0], y, code, 1.45, 700)); o.append(t(cx[1], y, pc.name.replace(" (wearer's)", "")[:22], 1.4))
         o.append(t(cx[2], y, pc.qty.replace(" (2 pairs)", ""), 1.4)); o.append(t(cx[3], y, (pc.material.split(" — ")[0] + " " + pc.material.split(" — ")[-1][:24]).split(" (")[0].rstrip(" ,"), 1.35, 400, PROP))
     y = 39.5 + len(FL.ORDER) * 3.5 + 3
-    for l in (["Printed panels B01 F01 F02 S01 S02: engineered print — print each panel", "to its own layout (P2; files per size), then cut on the cut line."] if ENG else
+    for l in (["Printed panels B01 F01 F02 S01 S02: engineered print — print each panel", f"to its print file ({PS['dpi']} dpi, P1), then cut on the cut line."] if ENG else
               ["Printed panels B01 F01 F02 S01 S02: cut from the printed roll", f"(continuous {REP} mm repeat), grain + print upright."]) + [
               f"SA {PT.SA_STD/10:.1f} cm; binding joins 0; collar top edge {PT.SA_EDGE/10:.1f}.",
               f"NT1 neck tape: {gM['NT1'].edges[0].length/10:.1f} cm (= neck seam, M)  [proposed — confirm].",
@@ -276,7 +276,7 @@ def p_seams():
         for j, l in enumerate(lines): o.append(t(122, y + j * 3.3, l, 1.5, 400, PROP))
         o.append(t(262, y, "factory to state", 1.45, 400, MUTED)); y += 3.3 * len(lines) + 1.6
     y += 4; o.append(t(12, y, "ASSEMBLY ORDER", 2.0, 700)); y += 4
-    for i, s_ in enumerate([("Print each panel to its layout (P2), set the print, brush the pile; cut on the cut line." if ENG else "Print the roll, set the print, brush the pile; cut the panels with the print upright."),
+    for i, s_ in enumerate([(f"Print each panel to its {PS['dpi']} dpi print file (P1), set the print, brush the pile; cut on the cut line." if ENG else "Print the roll, set the print, brush the pile; cut the panels with the print upright."),
                             "Pocket slits + zips + bags on F01 / F02.", "Shoulders; collar C01 + C02 seamed at the top edge and turned; collar + piping BD3 to the neckline.",
                             "Neck tape NT1 over the neck seam inside, with the main + size label and the hanger loop P04 at CB.", "Sleeves set in; side + underarm seams in one; seams finished per the table.",
                             "CF zip + facing strips Z01; hem binding BD1; cuff bindings BD2 with elastic.", "Care label in the wearer's left side seam; bar-tacks; pile brushed up; QC (T3 tolerances); hangtag; pack (T6)."]):
@@ -293,7 +293,7 @@ def p_p1():
                     (f"Repeat: one tile = {REP} × {REP} mm finished, joins invisibly on all four sides (checked on a 3 × 3 repeat, P2). "
                      f"Print file {PS['repeat_file']} = {PS['print_px']} × {PS['print_px']} px at {PS['dpi']} dpi.  [proposed — confirm the repeat size at the strike-off]", PROP),
                     ((f"Colour gradient: the repeat is coloured by height on the worn jacket, from the shoulder (0 %) to the hem (100 %), using the stops below. "
-                      f"Each panel is printed to its own layout (engineered print, files per panel and size); sleeves follow the arm hanging at the side, so the bands meet the body when worn. "
+                      f"Each panel is printed to its own print file ({PS['dpi']} dpi, artwork only, transparent outside the 12 mm bleed; size M in this pack for the strike-off and prototype, the size set follows approval); sleeves follow the arm hanging at the side, so the bands meet the body when worn. "
                       f"If you can only print a continuous roll, tell us (F2–F3): we then choose one stop colour or a roll-width gradient.") if ENG else
                      ((f"One colourway, continuous repeat: rainbow bands rising to the right at about {DIAG['band_angle_deg']:.0f}°, running on across every seam of the repeat. "
                        "Print the roll, cut the panels with the print upright (bands rising to the wearer's left on the front view). No engineered placement needed.") if DIAG else
@@ -316,7 +316,8 @@ def p_p1():
     tx = 206; ty = 33; o.append(t(tx, ty, "REPEAT TILE (1 : 1 not to scale)", 2.0, 700))
     img_fit(o, f"{OUT}/print/{PS['repeat_file']}", tx, ty + 3, 78, 78)
     ty += 86; o.append(t(tx, ty, "FILES IN THE ZIP (print/)", 1.8, 700)); ty += 3.6
-    for l in [PS["repeat_file"], f"{STYLE}_AOP_repeat_3x3_preview.png"] + ([f"{STYLE}_PRINT_<piece>_<size>.png (panel layouts, every size)"] if ENG else [f"{STYLE}_PRINT_<piece>_<size>.png (placement previews)"]):
+    import print_files as PF
+    for l in [f"{n} ({note})" for n, note in PF.listed_files(PS, STYLE)]:
         o.append(t(tx, ty, l, 1.3)); ty += 3.0
     return o
 
@@ -332,10 +333,10 @@ def p_p2():
     xs = [(12, "F02", "F02 front right"), (64, "F01", "F01 front left"), (116, "B01", "B01 back"), (186, "S01", "S01 sleeve right"), (240, "S02", "S02 sleeve left")]
     for x, code, lab in xs:
         w = 66 if code == "B01" else 50
-        img_fit(o, f"{OUT}/print/{STYLE}_PRINT_{code}_M.png", x, 34, w, 120); o.append(t(x, 32, lab, 1.6, 700))
+        img_fit(o, f"{OUT}/print/{STYLE}_PREVIEW_{code}_M.png", x, 34, w, 120); o.append(t(x, 32, lab, 1.6, 700))
     o.append(t(12, 162, "REPEAT CHECK — 3 × 3 tiles: no join line may show", 1.8, 700))
     img_fit(o, f"{OUT}/print/{STYLE}_AOP_repeat_3x3_preview.png", 12, 164, 36, 36)
-    para(o, 56, 168, f"Panel sizes incl. bleed (M): " + ", ".join(f"{k.split('_')[0]} {v['width_mm']} × {v['height_mm']} mm" for k, v in PS["panels"].items() if v["size"] == "M") + ".", 140, 1.5, INK, 2.8)
+    para(o, 56, 168, f"Panel sizes incl. bleed (M): " + ", ".join(f"{k.split('_')[0]} {v['width_mm']} × {v['height_mm']} mm" for k, v in PS["previews"].items() if v["size"] == "M") + ".", 140, 1.5, INK, 2.8)
     return o
 
 def p_p3():
@@ -460,7 +461,7 @@ def p_q1():
         y = para(o, 12, y, l, 175, 1.55, PROP, 2.9)
     y += 1.5; o.append(t(12, y, "ATTACHED", 2.0, 700)); y += 3.8
     for l in ["This PDF · pattern/: DXF per size + all sizes (AAMA, mm), 1:1 plot PDF size M",
-              "print/: repeat tile at print size, 3 × 3 repeat preview, panel layouts per piece + size · labels/: main label 1:1"]:
+              "print/: repeat tile at print size, 3 × 3 repeat preview, " + ("panel print files (size M) + " if ENG else "") + "placement previews per piece + size (not for print) · labels/: main label 1:1"]:
         o.append(t(12, y, l, 1.5)); y += 3.2
     return o
 
@@ -508,7 +509,7 @@ def p_r1():
     rows = [("C1–C3", "Pattern shape checks (neck scoop, SA) + seam walks", "all sizes, incl. neck tape NT1 vs neck seam", all(SHAPE.values()) and all(WALKS.values())),
             ("C2", "Half measures converted", "chart vs pattern all sizes", all(CHECK.values())),
             ("AOP-1", "Repeat joins invisibly (seam score)", f"seam score {PS['seam_score']} ≤ {PS['seam_max']} (print_stats.json; raw crop ~1.8)", PS["seam_score"] <= PS["seam_max"]),
-            ("AOP-2", "Print files: every printed panel, every size", f"{len(PS['panels'])} layouts = {len(FL.PRINTED)} panels × {len(SIZES)} sizes", len(PS["panels"]) == len(FL.PRINTED) * len(SIZES)),
+            ("AOP-2", "Previews: every printed panel, every size" + ("; M print files at the print dpi" if ENG else ""), f"{len(PS['previews'])} previews = {len(FL.PRINTED)} × {len(SIZES)}" + (f"; {len(PS['print_panels'])} print files @ {PS['dpi']} dpi" if ENG else ""), (len(PS['print_panels']) == len(FL.PRINTED) if ENG else True) and len(PS["previews"]) == len(FL.PRINTED) * len(SIZES)),
             ("AOP-3", "No paid API in the build", "derive_tile / flats / print / pack: local maths only (test_sherpa_aop)", "DONE"),
             ("A7", "IP: copyrighted character?", "dragon removed; abstract holographic speckle only", "DONE"),
             ("A10", "Low-res source stated", f"P1 states {PS['source_mm_per_px']:.1f} mm/px source, upsampled to {PS['dpi']} dpi", "DONE"),
@@ -565,7 +566,7 @@ def brief_spec(n_pages):
         must_dos=["Print strike-off on the real sherpa first: print clarity on high pile is limited; photos with a ruler before bulk.",
                   "Fit sample in M first, in a plain sherpa of the same pile and weight, before the size set.",
                   "Measure at the base of the pile (the knitted ground), never at the pile surface.",
-                  ("Print each panel to its own layout (files per size); bands must meet across the side seams." if ENG else "Cut the panels from the printed roll with the print upright."),
+                  (f"Print each panel to its own {PS['dpi']} dpi print file (size M here); bands must meet across the side seams." if ENG else "Cut the panels from the printed roll with the print upright."),
                   f"Hem and cuffs: {TW} binding {FL.BIND_W/10:.1f} cm finished, enclosing the cut edge (no rib); {FL.CUFF_EL_W/10:.0f} cm elastic in the cuff channel."],
         decoration=deco, changed_since="your last pack", changed=[],
         questions=["Which print method do you propose on this pile, and what pile height holds the detail?",

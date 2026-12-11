@@ -233,6 +233,16 @@ def diagonal_tile(im, ok, crop, nrm):
     ang = float(np.degrees(np.arctan2(a, b)))                    # band lines a x + b y = c: rise of the band, deg above horizontal
     return np.clip(field * det, 0, 255), dict(a=int(a), b=int(b), N=N, period_px=round(seg, 1), profile_px=len(P), stops=stops, band_angle_deg=round(ang, 1))
 
+def mm_per_px(frame_w):
+    """mockup scale: the size-M chest flat (block chart B, a HALF chest in cm -> mm) spans CHEST_FRAC of the frame width"""
+    import fleece_aop as FA
+    chest_mm = FA.chart_vals()["B"][2][FA.SIZES.index("M")] * 10
+    return chest_mm / (CHEST_FRAC * frame_w)
+
+def repeat_mm(tile_px, mm_px):
+    """finished repeat, mm, rounded to 5 mm"""
+    return int(round(tile_px * mm_px / 5.0) * 5)
+
 def main(path):
     os.makedirs("inputs", exist_ok=True); os.makedirs("out/derive", exist_ok=True)
     src = Image.open(path).convert("RGB")
@@ -250,10 +260,7 @@ def main(path):
     else:
         det, mean = deshade(crop, 18.0, colour=bool(grad))       # gradient mode: take the colour bands out of the tile too
         tile = np.clip(seamless(det) * mean, 0, 255).astype(np.uint8)
-    import fleece_aop as FA                                     # chest flat (M) from the block: scale of the mockup
-    chest_mm = FA.chart_vals()["B"][2][FA.SIZES.index("M")] * 10      # chart B = 1/2 chest cm -> flat width mm
-    mm_px = chest_mm / (CHEST_FRAC * im.shape[1])
-    rep = int(round(tile.shape[0] * mm_px / 5.0) * 5)
+    mm_px = mm_per_px(im.shape[1]); rep = repeat_mm(tile.shape[0], mm_px)
     if os.path.abspath(path) != os.path.abspath("inputs/mockup.png"): shutil.copy(path, "inputs/mockup.png")
     Image.fromarray(tile).save("inputs/aop_tile.png")
     Image.fromarray(crop.astype(np.uint8)).save("out/derive/crop.png")
@@ -264,6 +271,7 @@ def main(path):
                 zip_x=int(cx), tile_px=int(tile.shape[0]), mm_per_px=round(mm_px, 3), repeat_mm=rep,
                 mean_rgb=[int(round(v)) for v in mean], gradient=grad, gradient_info=ginfo,
                 diagonal=dinfo, diag_coherence=round(coh, 3),
+                picked_at=__import__("time").strftime("%Y-%m-%d"),
                 mode="engineered gradient x repeat" if grad else ("continuous diagonal repeat" if dinfo else "continuous repeat"))
     json.dump(spec, open("inputs/aop_print.json", "w"), indent=1)
     print(f"tile {tile.shape[0]} px = {rep} mm repeat, crop {spec['crop_box']}, edges {e:.3f}, mode {spec['mode']}"

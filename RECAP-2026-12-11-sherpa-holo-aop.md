@@ -28,3 +28,26 @@ mockup pick. Built `projects/sherpa-holo-aop` + `run_pick.sh <mockup>`: one comm
 - Repeat size (read from mockup proportion), print method, pile height, fibre % (care label MISSING): mill + strike-off.
 - Diagonal bands are cleaner / more regular than the reference's blotchy bands; a designer may redraw the repeat.
 - Founder screen to trigger run_pick on his click: design-line mission, not built here.
+
+## Follow-up (CTO independent review of #81: CHANGES, medium) — branch sherpa-aop-print-files
+- Must-fix 1: engineered panel "print files" were 2 px/mm previews with no DPI tag and with cut/bleed lines drawn
+  into the artwork. Previews are now `_PREVIEW_` (every size). Engineered picks also get real `_PRINT_<piece>_M_150dpi.png`
+  files: 150 dpi, tagged, artwork only, transparent outside the 12 mm bleed. Size M covers the strike-off and the
+  prototype; the size set comes from `print_files.py --all-sizes`. Roll-print modes (incl. the founder's diagonal pick)
+  get no panel files.
+- Must-fix 2: tests for the repeat px (R/25.4*150 + dpi tag), panel mm (piece + 2 x 12 mm), and a repeat/scale
+  plausibility range anchored on the founder pick (1277 px, 512 px tile -> 495 mm). Mutants proven red: cm->mm *10
+  removed, DPI 72, cut line drawn into the print, no dpi tag.
+- Nits: Rev set once in fleece_aop.REV; the date = the pick day (aop_print.json picked_at); run_pick surfaces env.sh
+  warnings; the API guard also catches bare `import urllib` and curl/wget in a python argv.
+- Gotcha: `git checkout <file>` to undo a mutant also wiped my uncommitted edits; restore mutants from a cp backup.
+
+## Second review round (#82 @f6ee60e: CHANGES)
+- **SUPPLIER HOLD:** no engineered-gradient pack goes to a supplier until the tile streaks are fixed (finding
+  techpack-engine:sherpa-holo-aop:engineered-tile-streaks). Roll-print packs, including the founder's diagonal pick,
+  are not held. The project README carries the same notice.
+- Must-fix: P1 on the roll-mode (founder) pack listed `_PRINT_<piece>_<size>.png`, but the zip carries `_PREVIEW_`.
+  P1's file list now comes from `print_files.listed_files()`, which finish.py's zip glob (`ZIP_GLOB`) is also checked
+  against. A test covers both modes and was proven red on the old name.
+- Nit: the artwork-only test now compares every opaque pixel with a re-render of the print (red on a grey bleed line,
+  which the old min > 15 check missed).

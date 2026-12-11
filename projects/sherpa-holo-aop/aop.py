@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-def _p(name): return os.path.join(HERE, "inputs", name)
+def _p(name): return os.path.join(os.environ.get("AOP_INPUTS") or os.path.join(HERE, "inputs"), name)   # AOP_INPUTS: tests
 
 def spec():
     return json.load(open(_p("aop_print.json")))

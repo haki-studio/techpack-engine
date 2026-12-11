@@ -4,6 +4,11 @@ elastic bound cuffs, boxy cropped; `../pixel-sky-fleece/fleece.py`, imported not
 ALL-OVER PRINT on sherpa, body + sleeves. Trim colours from `inputs/trims.json` (founder pick 11 Dec 2026: all black,
 collar lining charcoal sherpa). No jacquard, no bird, no dragon, no embroidery.
 
+## SUPPLIER HOLD — engineered-gradient mode
+Until further notice, NO engineered-gradient pack (mode "engineered gradient x repeat", e.g. D.png) goes to a supplier:
+its tile shows faint vertical streaks from folds in the source crop (finding techpack-engine:sherpa-holo-aop:
+engineered-tile-streaks). Roll-print packs (plain / diagonal, incl. the founder's pick of 11 Dec 2026) are not held.
+
 ## On the pick: one command
 ```bash
 bash projects/sherpa-holo-aop/run_pick.sh <path-to-picked-mockup.png> --no-api
@@ -17,7 +22,7 @@ per page (adds ~40 s).
 | repeat tile from the mockup | `derive_tile.py <png>` | inputs/mockup.png, inputs/aop_tile.png, inputs/aop_print.json, out/derive/ |
 | pattern | `pattern_aop.py qa dxf pdf png` | out/pattern (DXF per size + all, 1:1 plot M) |
 | flats + POM / label keys | `flats.py` | out/flat_*.png, measure_key, labels_key |
-| print files | `print_files.py` | out/print: repeat at 150 dpi, 3×3 check, panel layouts per piece + size, print_stats.json |
+| print files | `print_files.py` | out/print: repeat at 150 dpi, 3×3 check, placement PREVIEWS per piece + size (not for print), engineered mode: panel PRINT files at 150 dpi (size M; `--all-sizes` for the set), print_stats.json |
 | pack | `pack.py`, `finish.py` | RFQ + internal PDFs (rfq_text_gate red-then-green), B1 brief, supplier zip |
 
 ## Print modes (derive_tile.py picks one from the mockup)
