@@ -15,6 +15,15 @@ from fleece import (SIZES, ORDER, EASE_CM, COLLAR_H, BIND_W, BIND_CUT, CUFF_EL_W
                     PKT_L, PBAG_W, PBAG_D, chart_vals, chart, measure, shape_checks, pocket_line)
 
 BLOCK = "pixel-sky-fleece"; NAME = "Holo all-over-print sherpa jacket"; STYLE = "HK-FL-HOLO"
+REV = "Rev A"                                       # the ONE place the revision is set: bump it when the pack changes for the factory
+def rev_tag(): return REV.replace(" ", "")
+def pack_date():
+    """the pack date = the day of the pick (inputs/aop_print.json picked_at), else today: never a hardcoded date"""
+    import time
+    try: d = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "inputs", "aop_print.json"))).get("picked_at")
+    except (OSError, ValueError): d = None
+    t_ = time.strptime(d, "%Y-%m-%d") if d else time.localtime()
+    return time.strftime("%d %b %Y", t_).lstrip("0")
 SHERPA = "Sherpa — all-over print (sublimation on polyester pile)"
 PRINTED = ("B01", "F01", "F02", "S01", "S02")       # printed panels; collar, bindings, tapes, facings are NOT printed
 SPARKLES = False                                    # Pixel Sky embroidered sparkles: OFF (the print is the motif)

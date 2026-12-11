@@ -14,7 +14,8 @@ sys.path.insert(0, PROJ)
 import aop as AP
 import derive_tile as DT
 
-API = re.compile(r"^\s*(import|from)\s+(anthropic|openai|google\.genai|google\.generativeai|requests|httpx|urllib\.request|http\.client)\b", re.M)
+API = re.compile(r"^\s*(import|from)\s+(anthropic|openai|google\.genai|google\.generativeai|requests|httpx|urllib|http\.client)\b"
+                 r"|[\[(,]\s*['\"](curl|wget)['\"]", re.M)      # also curl / wget launched from python (subprocess argv)
 
 def api_hits(folder):
     hits = []
@@ -33,7 +34,8 @@ def test_no_api_client_in_project():
 def test_api_guard_is_not_blind(tmp_path):
     (tmp_path / "x.py").write_text("import json\nfrom anthropic import Anthropic\n")
     (tmp_path / "y.sh").write_text("curl -s https://example.com\n")
-    assert len(api_hits(str(tmp_path))) == 2
+    (tmp_path / "z.py").write_text("import urllib\nimport subprocess\nsubprocess.run(['curl', 'https://x'])\n")
+    assert len(api_hits(str(tmp_path))) == 4
 
 def _pile(n, seed=0):
     r = np.random.default_rng(seed).random((n, n, 3)) * 255
@@ -71,3 +73,57 @@ def test_block_is_pixel_sky_with_print_and_trims():
 def test_run_pick_refuses_missing_file():
     r = subprocess.run(["bash", os.path.join(PROJ, "run_pick.sh"), "/nonexistent.png", "--no-api"], capture_output=True, text=True)
     assert r.returncode == 2 and "usage" in r.stderr
+
+
+# ---------------------------------------------------------------- scale + print files (CTO review of #81, must-fix 1 + 2)
+def test_repeat_scale_is_plausible():
+    """mockup scale: a 1024-1400 px frame of a jacket is ~0.8-1.5 mm/px; a repeat tile is 100-800 mm. Anchored on the
+    founder pick: 1277 px frame, 512 px tile -> 495 mm (PR #81). A cm/mm slip (x10) or a lost factor fails here."""
+    for w in (1024, 1277, 1400):
+        assert 0.6 <= DT.mm_per_px(w) <= 1.6, (w, DT.mm_per_px(w))
+    assert DT.repeat_mm(512, DT.mm_per_px(1277)) == 495
+    for tile_px in (160, 256, 512):
+        assert 100 <= DT.repeat_mm(tile_px, DT.mm_per_px(1024)) <= 800
+
+def _inputs(d, repeat=200, gradient=True):
+    from PIL import Image
+    import json
+    r = np.random.default_rng(3).random((64, 64, 3)) * 255
+    t = np.clip(ndi.gaussian_filter(r, (1.2, 1.2, 0), mode="wrap") * 0.6 + 60, 30, 230).astype(np.uint8)   # periodic; mid colours
+    Image.fromarray(t).save(d / "aop_tile.png")
+    g = [dict(t=0.0, rgb=[200, 120, 120]), dict(t=1.0, rgb=[120, 120, 200])] if gradient else None
+    json.dump(dict(repeat_mm=repeat, mm_per_px=1.0, mean_rgb=[t[..., k].mean() for k in range(3)], gradient=g,
+                   mode="engineered gradient x repeat" if gradient else "continuous repeat"), open(d / "aop_print.json", "w"))
+
+def test_print_files_are_real_print_files(tmp_path, monkeypatch):
+    from PIL import Image
+    import json
+    import pattern as PT, fleece_aop as FA, print_files as PF
+    (tmp_path / "in").mkdir(); _inputs(tmp_path / "in", repeat=200)
+    monkeypatch.setenv("AOP_INPUTS", str(tmp_path / "in")); monkeypatch.chdir(tmp_path)
+    st = PF.main(["M"], {"M"})
+    # the repeat: R / 25.4 * 150 px, tagged 150 dpi (F2 promises the mill PNG at 150 dpi)
+    rep = Image.open(tmp_path / "out" / "print" / st["repeat_file"])
+    assert rep.size == (round(200 / 25.4 * 150),) * 2
+    assert [round(v) for v in rep.info["dpi"]] == [150, 150]
+    # engineered panels: print files at 150 dpi, physical size = the cut piece + 12 mm bleed each side, artwork only
+    g, _ = FA.draft("M")
+    assert len(st["print_panels"]) == len(FA.PRINTED)
+    for code in FA.PRINTED:
+        b = PT.cut_poly(g[code]).bounds; want_w, want_h = b[2] - b[0] + 24, b[3] - b[1] + 24
+        im = Image.open(tmp_path / "out" / "print" / st["print_panels"][f"{code}_M"]["file"])
+        assert [round(v) for v in im.info["dpi"]] == [150, 150], code
+        assert abs(im.width / 150 * 25.4 - want_w) <= 1.0 and abs(im.height / 150 * 25.4 - want_h) <= 1.0, (code, im.size, want_w, want_h)
+        a = np.asarray(im)
+        assert im.mode == "RGBA" and a[0, 0, 3] == 0                     # outside the bleed: transparent
+        assert a[a[..., 3] > 0][:, :3].min() > 15                        # no cut / bleed line drawn into the artwork
+        pv = st["previews"][f"{code}_M"]                                 # previews: same physical box, 2 px/mm
+        assert abs(pv["width_mm"] - want_w) <= 1.0 and abs(pv["height_mm"] - want_h) <= 1.0
+        assert "PREVIEW" in pv["file"] and "PRINT" not in pv["file"]
+
+def test_roll_print_mode_has_no_panel_print_files(tmp_path, monkeypatch):
+    import print_files as PF
+    (tmp_path / "in").mkdir(); _inputs(tmp_path / "in", gradient=False)
+    monkeypatch.setenv("AOP_INPUTS", str(tmp_path / "in")); monkeypatch.chdir(tmp_path)
+    st = PF.main(["M"], {"M"})
+    assert st["print_panels"] == {} and len(st["previews"]) == 5
