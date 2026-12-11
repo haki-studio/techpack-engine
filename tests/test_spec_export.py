@@ -141,3 +141,42 @@ def test_hang_tag_listed_twice_gives_one_record():
     sp = tee_spec("alabasta"); sp.tree["labels"]["hang_tag"] = {"item": "Hang tag", "artwork": None}
     tags = [l for l in SE.export_spec(sp)["labels"] if l["type"] == "hangtag"]
     assert len(tags) == 1 and tags[0]["key"] == "hang_tag"
+
+
+def _snap(d):
+    out = {}
+    for root, _, fs in os.walk(d):
+        for f in fs:
+            p = os.path.join(root, f); out[os.path.relpath(p, d)] = (os.path.getmtime(p), open(p, "rb").read())
+    return out
+
+
+def test_export_error_fails_the_build_before_anything_is_written(tmp_path, monkeypatch):
+    """#84 review: build() wrote the final PDF, THEN spec_export; a failing export left a new PDF next to the previous
+    run's spec_export.json (looks finished, numbers stale). Now the export is computed before any write: run 2 with a
+    failing export_spec must leave run 1's files byte-for-byte (and a fresh out dir gets no PDF and no json)."""
+    import time
+    from family import build as B
+    v = os.path.join(TEE, "variants", "alabasta.yaml")
+    r = B.build(v, out_root=str(tmp_path / "a"), png=False)
+    before = _snap(r["out"]); assert any(k.endswith(".pdf") for k in before) and "spec_export.json" in before
+    def boom(spec, now=None): raise RuntimeError("export failed")
+    monkeypatch.setattr(SE, "export_spec", boom)
+    time.sleep(0.05)
+    with pytest.raises(RuntimeError, match="export failed"):
+        B.build(v, out_root=str(tmp_path / "a"), png=False)
+    assert _snap(r["out"]) == before                      # no new PDF, no new / truncated json
+    with pytest.raises(RuntimeError):
+        B.build(v, out_root=str(tmp_path / "b"), png=False)
+    fresh = _snap(str(tmp_path / "b")) if os.path.exists(tmp_path / "b") else {}
+    assert not any(k.endswith((".pdf", ".json")) for k in fresh)
+
+
+def test_write_is_atomic(tmp_path, monkeypatch):
+    """an error inside json.dump keeps the previous spec_export.json whole (tmp file + os.replace)"""
+    p = SE.write({"a": 1}, str(tmp_path))
+    class Bad:                                            # not json-serialisable: json.dump raises mid-write
+        pass
+    with pytest.raises(TypeError):
+        SE.write({"a": 2, "b": Bad()}, str(tmp_path))
+    assert json.load(open(p)) == {"a": 1}

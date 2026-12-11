@@ -176,8 +176,9 @@ def export_spec(spec, now=None):
 
 def write(data, out_dir):
     os.makedirs(out_dir, exist_ok=True)
-    p = os.path.join(out_dir, "spec_export.json")
-    with open(p, "w", encoding="utf-8") as fh: json.dump(data, fh, indent=1, ensure_ascii=False)
+    p = os.path.join(out_dir, "spec_export.json"); tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh: json.dump(data, fh, indent=1, ensure_ascii=False)
+    os.replace(tmp, p)                                   # atomic: an error inside json.dump never leaves a truncated file
     return p
 
 

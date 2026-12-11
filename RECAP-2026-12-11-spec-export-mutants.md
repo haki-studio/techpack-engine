@@ -13,11 +13,16 @@ proposed, and a downstream reader that trusts `proposed: false` would take a gue
 - A hang_tag listed twice gives one record.
 
 ## Behaviours to know (from #78)
-- **A spec_export error now fails the whole family pack build, after the PDF is written.** build.py calls
-  spec_export.write(export_spec(spec)) after rendering. An exception there makes build() fail even though the PDF
-  already exists on disk. Treat a red build as "pack not delivered", and check the PDF timestamp before reusing it.
+- **A spec_export error now fails the build BEFORE anything is written** (fixed here after the #84 review). In #78,
+  build.py wrote the final PDF and only then called spec_export. A failing export then left a NEW PDF next to the PREVIOUS
+  run's spec_export.json: it looked finished, but its numbers were stale. The earlier "check the PDF timestamp" advice did
+  not catch this, because the PDF was fresh and the json was the stale file. Now `export = spec_export.export_spec(spec)`
+  is computed right after rev_gate, before the out dir, pages or PDF are touched. `spec_export.write` writes a tmp file
+  and then calls os.replace, so an error inside json.dump cannot leave a truncated json. Tests:
+  test_export_error_fails_the_build_before_anything_is_written (red on #78's order) and test_write_is_atomic (red on
+  the plain open/dump).
 - **A hang_tag listed twice gave two records** (once under labels:, once at the top level). This is fixed here with a one-line guard:
   the top-level hang_tag is skipped when labels: already produced a hangtag record.
 
 ## Evidence
-All 4 surviving mutants pass #78's own 10 tests. Each one fails the new tests (counts are in the PR body). Restored: 21 passed.
+All 4 surviving mutants pass #78's own 10 tests. Each one fails the new tests (counts are in the PR body). Restored: 23 passed (21 + the 2 write-order tests).
