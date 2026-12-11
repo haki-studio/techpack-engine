@@ -24,7 +24,8 @@ for d in ("print", "pattern", "labels"): os.makedirs(f"{pkg}/{d}")
 shutil.copy(rfq, f"{pkg}/HAKI_{STYLE}_RFQ_{REV}.pdf")
 import labels as LB
 shutil.copy(LB.MAIN, f"{pkg}/labels/")
-for p in glob.glob(f"{OUT}/print/{STYLE}_*.png"): shutil.copy(p, f"{pkg}/print/")
+import print_files as PF
+for p in glob.glob(f"{OUT}/print/" + PF.ZIP_GLOB.format(style=STYLE)): shutil.copy(p, f"{pkg}/print/")
 for p in glob.glob(f"{OUT}/pattern/{STYLE}_*"): shutil.copy(p, f"{pkg}/pattern/")
 eng = bool(PS.get("gradient"))
 open(f"{pkg}/README.txt", "w").write(f"""HAKI STUDIOS - {FA.NAME} ({STYLE}) - {FA.REV} - {FA.pack_date()} - REQUEST FOR QUOTATION

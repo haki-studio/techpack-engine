@@ -55,6 +55,22 @@ def print_panel(args):
     im.save(path, dpi=(DPI, DPI), compress_level=3)
     return code, size, path, W, H
 
+ZIP_GLOB = "{style}_*.png"      # what finish.py copies from out/print into the supplier zip's print/
+
+def listed_files(stats, style=FA.STYLE):
+    """the print/ files the RFQ page P1 lists, as (name pattern, note). Patterns use <piece> / <size>; the ONE source
+    for P1, so a test can check every listed name against the files the zip really carries, in both modes."""
+    out = [(stats["repeat_file"], "repeat at print size"), (f"{style}_AOP_repeat_3x3_preview.png", "repeat join check")]
+    if stats["print_panels"]:
+        out.append((f"{style}_PRINT_<piece>_<size>_{stats['dpi']}dpi.png", f"panel PRINT files, size {', '.join(stats['print_sizes'])}"))
+    out.append((f"{style}_PREVIEW_<piece>_<size>.png", "placement previews, not for print"))
+    return out
+
+def matches(pattern, names):
+    import re
+    rx = re.compile("^" + re.escape(pattern).replace(re.escape("<piece>"), "[A-Z0-9]+").replace(re.escape("<size>"), "[A-Z0-9]+") + "$")
+    return [n for n in names if rx.match(n)]
+
 def main(sizes, print_sizes):
     os.makedirs(OUT, exist_ok=True)
     P = AP.Print(); S = P.S; st = FA.STYLE; eng = bool(S.get("gradient"))

@@ -41,3 +41,13 @@ mockup pick. Built `projects/sherpa-holo-aop` + `run_pick.sh <mockup>`: one comm
 - Nits: Rev set once in fleece_aop.REV; the date = the pick day (aop_print.json picked_at); run_pick surfaces env.sh
   warnings; the API guard also catches bare `import urllib` and curl/wget in a python argv.
 - Gotcha: `git checkout <file>` to undo a mutant also wiped my uncommitted edits; restore mutants from a cp backup.
+
+## Second review round (#82 @f6ee60e: CHANGES)
+- **SUPPLIER HOLD:** no engineered-gradient pack goes to a supplier until the tile streaks are fixed (finding
+  techpack-engine:sherpa-holo-aop:engineered-tile-streaks). Roll-print packs, including the founder's diagonal pick,
+  are not held. The project README carries the same notice.
+- Must-fix: P1 on the roll-mode (founder) pack listed `_PRINT_<piece>_<size>.png`, but the zip carries `_PREVIEW_`.
+  P1's file list now comes from `print_files.listed_files()`, which finish.py's zip glob (`ZIP_GLOB`) is also checked
+  against. A test covers both modes and was proven red on the old name.
+- Nit: the artwork-only test now compares every opaque pixel with a re-render of the print (red on a grey bleed line,
+  which the old min > 15 check missed).

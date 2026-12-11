@@ -107,7 +107,7 @@ def test_print_files_are_real_print_files(tmp_path, monkeypatch):
     assert rep.size == (round(200 / 25.4 * 150),) * 2
     assert [round(v) for v in rep.info["dpi"]] == [150, 150]
     # engineered panels: print files at 150 dpi, physical size = the cut piece + 12 mm bleed each side, artwork only
-    g, _ = FA.draft("M")
+    g, mt = FA.draft("M")
     assert len(st["print_panels"]) == len(FA.PRINTED)
     for code in FA.PRINTED:
         b = PT.cut_poly(g[code]).bounds; want_w, want_h = b[2] - b[0] + 24, b[3] - b[1] + 24
@@ -116,7 +116,10 @@ def test_print_files_are_real_print_files(tmp_path, monkeypatch):
         assert abs(im.width / 150 * 25.4 - want_w) <= 1.0 and abs(im.height / 150 * 25.4 - want_h) <= 1.0, (code, im.size, want_w, want_h)
         a = np.asarray(im)
         assert im.mode == "RGBA" and a[0, 0, 3] == 0                     # outside the bleed: transparent
-        assert a[a[..., 3] > 0][:, :3].min() > 15                        # no cut / bleed line drawn into the artwork
+        cut, bl, bb = PF.panel_geom(g, code)                             # artwork only: every opaque pixel = the print itself
+        art, W, H = PF._fill(AP.Print(), mt, code, bb, PF.ppm_print())   # (a cut / bleed line of ANY colour differs)
+        op = a[..., 3] > 0
+        assert (W, H) == im.size and np.array_equal(a[..., :3][op], art[op]), code
         pv = st["previews"][f"{code}_M"]                                 # previews: same physical box, 2 px/mm
         assert abs(pv["width_mm"] - want_w) <= 1.0 and abs(pv["height_mm"] - want_h) <= 1.0
         assert "PREVIEW" in pv["file"] and "PRINT" not in pv["file"]
@@ -127,3 +130,21 @@ def test_roll_print_mode_has_no_panel_print_files(tmp_path, monkeypatch):
     monkeypatch.setenv("AOP_INPUTS", str(tmp_path / "in")); monkeypatch.chdir(tmp_path)
     st = PF.main(["M"], {"M"})
     assert st["print_panels"] == {} and len(st["previews"]) == 5
+
+
+@pytest.mark.parametrize("gradient", [True, False])
+def test_p1_lists_only_files_the_zip_carries(tmp_path, monkeypatch, gradient):
+    """P1 'FILES IN THE ZIP (print/)' (print_files.listed_files) vs what finish.py zips (ZIP_GLOB from out/print), both
+    modes: every listed name matches a real file, and every zipped file is listed (#82 review: roll mode listed _PRINT_)."""
+    import glob
+    import fleece_aop as FA, print_files as PF
+    (tmp_path / "in").mkdir(); _inputs(tmp_path / "in", gradient=gradient)
+    monkeypatch.setenv("AOP_INPUTS", str(tmp_path / "in")); monkeypatch.chdir(tmp_path)
+    st = PF.main(["M", "L"], {"M"})
+    zipped = [os.path.basename(p) for p in glob.glob("out/print/" + PF.ZIP_GLOB.format(style=FA.STYLE))]
+    listed = PF.listed_files(st)
+    for pat, note in listed:
+        assert PF.matches(pat, zipped), f"P1 lists {pat} but the zip has no such file"
+    assert sorted(n for n in zipped if any(PF.matches(p, [n]) for p, _ in listed)) == sorted(zipped)
+    assert any("PREVIEW" in p and "not for print" in n for p, n in listed)
+    assert all("PRINT_" not in p for p, _ in listed) or gradient

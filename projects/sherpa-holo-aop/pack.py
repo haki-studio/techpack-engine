@@ -316,7 +316,8 @@ def p_p1():
     tx = 206; ty = 33; o.append(t(tx, ty, "REPEAT TILE (1 : 1 not to scale)", 2.0, 700))
     img_fit(o, f"{OUT}/print/{PS['repeat_file']}", tx, ty + 3, 78, 78)
     ty += 86; o.append(t(tx, ty, "FILES IN THE ZIP (print/)", 1.8, 700)); ty += 3.6
-    for l in [PS["repeat_file"], f"{STYLE}_AOP_repeat_3x3_preview.png"] + ([f"{STYLE}_PRINT_<piece>_M_{PS['dpi']}dpi.png (panel PRINT files)", f"{STYLE}_PREVIEW_<piece>_<size>.png (previews, not for print)"] if ENG else [f"{STYLE}_PRINT_<piece>_<size>.png (placement previews)"]):
+    import print_files as PF
+    for l in [f"{n} ({note})" for n, note in PF.listed_files(PS, STYLE)]:
         o.append(t(tx, ty, l, 1.3)); ty += 3.0
     return o
 
@@ -460,7 +461,7 @@ def p_q1():
         y = para(o, 12, y, l, 175, 1.55, PROP, 2.9)
     y += 1.5; o.append(t(12, y, "ATTACHED", 2.0, 700)); y += 3.8
     for l in ["This PDF · pattern/: DXF per size + all sizes (AAMA, mm), 1:1 plot PDF size M",
-              "print/: repeat tile at print size, 3 × 3 repeat preview, panel layouts per piece + size · labels/: main label 1:1"]:
+              "print/: repeat tile at print size, 3 × 3 repeat preview, " + ("panel print files (size M) + " if ENG else "") + "placement previews per piece + size (not for print) · labels/: main label 1:1"]:
         o.append(t(12, y, l, 1.5)); y += 3.2
     return o
 
