@@ -118,7 +118,7 @@ def family_labels(spec):
             rec.update(fonts=[], text_lines=[], text_extractable=False, artwork_page_mm=[])
         out.append(rec)
     ht = spec.tree.get("hang_tag")
-    if ht is not None and isinstance(ht, dict) and _val(ht.get("item")):
+    if ht is not None and isinstance(ht, dict) and _val(ht.get("item")) and not any(r["type"] == "hangtag" for r in out):   # once
         rec = {"key": "hang_tag", "type": "hangtag", "item": _val(ht.get("item")), "logo_asset": None, "logo_asset_exists": False,
                "text": _val(ht.get("supplied_by")), "material": None, "source": None, "proposed": _any_prop(ht),
                "size_mm": None, "size_mm_proposed": False, "position": _val(ht.get("attach")),
@@ -176,8 +176,9 @@ def export_spec(spec, now=None):
 
 def write(data, out_dir):
     os.makedirs(out_dir, exist_ok=True)
-    p = os.path.join(out_dir, "spec_export.json")
-    with open(p, "w", encoding="utf-8") as fh: json.dump(data, fh, indent=1, ensure_ascii=False)
+    p = os.path.join(out_dir, "spec_export.json"); tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh: json.dump(data, fh, indent=1, ensure_ascii=False)
+    os.replace(tmp, p)                                   # atomic: an error inside json.dump never leaves a truncated file
     return p
 
 
