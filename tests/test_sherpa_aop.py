@@ -148,3 +148,20 @@ def test_p1_lists_only_files_the_zip_carries(tmp_path, monkeypatch, gradient):
     assert sorted(n for n in zipped if any(PF.matches(p, [n]) for p, _ in listed)) == sorted(zipped)
     assert any("PREVIEW" in p and "not for print" in n for p, n in listed)
     assert all("PRINT_" not in p for p, _ in listed) or gradient
+
+
+@pytest.mark.parametrize("gradient", [True, False])
+def test_pack_p1_prints_exactly_listed_files(tmp_path, monkeypatch, gradient):
+    """the RFQ page P1 itself (pack.p_p1, rendered SVG text after 'FILES IN THE ZIP (print/)') must print exactly
+    print_files.listed_files(): a hard-coded list creeping back into pack.py fails here, not only in the zip check."""
+    import importlib, re
+    import print_files as PF
+    from sheet import esc
+    inp = tmp_path / "inputs"; inp.mkdir(); _inputs(inp, gradient=gradient)
+    monkeypatch.setenv("AOP_INPUTS", str(inp)); monkeypatch.chdir(tmp_path)
+    st = PF.main(["M"], {"M"})
+    import pack as PK
+    PK = importlib.reload(PK)                                    # module-level reads (print_stats, inputs) for THIS mode
+    texts = [re.search(r">([^<]*)</text>$", s).group(1) for s in PK.p_p1() if s.startswith("<text")]
+    i = texts.index(esc("FILES IN THE ZIP (print/)"))
+    assert texts[i + 1:] == [esc(f"{n} ({note})") for n, note in PF.listed_files(st)]

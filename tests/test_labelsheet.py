@@ -1,9 +1,15 @@
 """Haki standard labels on a pack page (engine/labelsheet.py, LESSONS D7): a shell with no fibre % prints MISSING and
 never a care label; a 100 % cotton shell shows the 100-cotton care label front + back."""
-import os, sys
+import os, shutil, sys
 import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "engine"))
 import labelsheet as LS
+
+# labels.render rasterises the label PDFs with pdftoppm (poppler-utils). A box without it (hakibox, 2026-12) used to
+# show 12 red tests that said nothing about the code; they SKIP there now. CI installs poppler-utils
+# (.github/workflows/tests.yml) and sets CI=true, so on CI a missing pdftoppm still FAILS instead of skipping silently.
+needs_pdftoppm = pytest.mark.skipif(shutil.which("pdftoppm") is None and not os.environ.get("CI"),
+                                    reason="pdftoppm (poppler-utils) not installed: labels.render cannot rasterise the label PDFs here; CI runs these")
 
 # shells as recorded on 22 Oct 2026: KCOS, Koi, Pixel Sky have no fibre % -> MISSING
 UNKNOWN = ["12 oz cotton duck canvas, washed black (pre-washed before embroidery)", "washed navy 12 oz duck",
@@ -11,6 +17,7 @@ UNKNOWN = ["12 oz cotton duck canvas, washed black (pre-washed before embroidery
 JACKET = "12 oz (407 g/m²) 100% cotton duck canvas, 150 cm, washed"
 
 
+@needs_pdftoppm
 @pytest.mark.parametrize("shell", UNKNOWN)
 def test_no_fibre_percent_prints_missing_and_no_care_art(shell, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
@@ -21,6 +28,7 @@ def test_no_fibre_percent_prints_missing_and_no_care_art(shell, tmp_path, monkey
     assert [os.path.basename(p) for p in LS.files(shell)] == ["main-label-6.5x2cm-white.pdf"]
 
 
+@needs_pdftoppm
 def test_cotton_shell_shows_the_cotton_care_label(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert LS.care_fibre(JACKET) == "100 % cotton"
@@ -37,6 +45,7 @@ def test_export_drops_a_stale_care_label(tmp_path):
     assert LS.export(d, UNKNOWN[0]) == ["main-label-6.5x2cm-white.pdf"]
 
 
+@needs_pdftoppm
 def test_proposed_fibre_is_amber_and_says_so(tmp_path, monkeypatch):
     """the jackets' '100% cotton duck' is our own proposal: the care label is shown, but as proposed, never as confirmed."""
     monkeypatch.chdir(tmp_path)
@@ -75,6 +84,7 @@ def test_care_desc_suffix_follows_the_fibre_state(shell, ok, state):
         assert "satin" not in d + b                                        # never describes a label it cannot pick
 
 
+@needs_pdftoppm
 @pytest.mark.parametrize("shell,ok,state", STATES)
 def test_care_heading_is_amber_unless_the_fibre_is_confirmed(shell, ok, state, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
@@ -111,6 +121,7 @@ def test_each_pack_row_reads_its_own_shell(proj, state):
     assert "LS.pack_patches_row(" in src and "printed care label = Haki standard" not in src
 
 
+@needs_pdftoppm
 def test_main_label_construction_is_proposed_until_a_factory_confirms(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert LS.main_weave() == LB.MAIN_WEAVE + " [proposed — confirm]"
