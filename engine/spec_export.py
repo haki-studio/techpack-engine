@@ -118,7 +118,7 @@ def family_labels(spec):
             rec.update(fonts=[], text_lines=[], text_extractable=False, artwork_page_mm=[])
         out.append(rec)
     ht = spec.tree.get("hang_tag")
-    if ht is not None and isinstance(ht, dict) and _val(ht.get("item")):
+    if ht is not None and isinstance(ht, dict) and _val(ht.get("item")) and not any(r["type"] == "hangtag" for r in out):   # once
         rec = {"key": "hang_tag", "type": "hangtag", "item": _val(ht.get("item")), "logo_asset": None, "logo_asset_exists": False,
                "text": _val(ht.get("supplied_by")), "material": None, "source": None, "proposed": _any_prop(ht),
                "size_mm": None, "size_mm_proposed": False, "position": _val(ht.get("attach")),

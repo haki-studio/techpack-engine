@@ -86,3 +86,58 @@ def test_build_hook_writes_spec_export_next_to_the_pdf(tmp_path):
     from family import build as B
     r = B.build(os.path.join(TEE, "variants", "alabasta.yaml"), out_root=str(tmp_path), png=False)
     assert os.path.exists(r["spec_export"]) and os.path.dirname(r["spec_export"]) == r["out"]
+
+
+# ---------------------------------------------------------------- follow-up to #78 review: 4 surviving mutants
+@pytest.mark.parametrize("slug", TEES)
+def test_placement_is_in_mm_from_the_same_numbers_the_pack_draws(slug):
+    """placement.top_mm / centre_from_cf_mm = the decoration's cm values x 10 (first-son-of-the-sea has a non-zero
+    centre, -0.5 cm -> -5.0 mm, so a lost x10 on the centre fails too, not only on top)."""
+    sp = tee_spec(slug); d = SE.export_spec(sp)
+    for el, deco in zip(d["elements"], sp.decorations):
+        top = float(SE._val(deco.per_size(deco.top, sp.base))) * 10
+        cx = float(SE._val(deco.per_size(deco.cx, sp.base))) * 10
+        assert el["placement"]["top_mm"] == pytest.approx(top, abs=0.01)
+        assert el["placement"]["centre_from_cf_mm"] == pytest.approx(cx, abs=0.01)
+        assert 10 <= el["placement"]["top_mm"] <= 400            # mm on a tee: 1-40 cm below the reference line
+
+
+def test_first_son_placement_literal_mm():
+    d = SE.export_spec(tee_spec("first-son-of-the-sea-tee")); p = d["elements"][0]["placement"]
+    assert (p["centre_from_cf_mm"], p["top_mm"]) == (-5.0, 200.0)
+
+
+@pytest.mark.parametrize("slug", TEES)
+def test_every_label_type_is_exact(slug):
+    L = {l["key"]: l["type"] for l in SE.export_spec(tee_spec(slug))["labels"]}
+    assert L == {"main": "main", "size": "size", "care": "care", "hang_tag": "hangtag"}
+
+
+def _thermal_spec():
+    sys.path.insert(0, THERMAL)
+    import thermal_family as TF                 # noqa: E402
+    return TF.ThermalSpec(THERMAL, os.path.join(THERMAL, "variants", "cursed-flame-sample.yaml"))
+
+
+@pytest.mark.parametrize("which", ["alabasta", "cursed-flame-sample"])
+def test_proposed_numbers_are_exported_as_proposed(which):
+    """every alabasta / cursed-flame placement number is proposed: a reader that trusts proposed: false would take a
+    guess as a fact. The flag must be True here and must follow the decoration's own placement_proposed()."""
+    sp = _thermal_spec() if which == "cursed-flame-sample" else tee_spec(which); d = SE.export_spec(sp)
+    assert d["elements"]
+    for el, deco in zip(d["elements"], sp.decorations):
+        assert el["proposed"] is True and el["proposed"] == bool(deco.placement_proposed())
+
+
+def test_a_confirmed_placement_exports_proposed_false(monkeypatch):
+    """the other direction: the flag is read, not hard-wired True"""
+    sp = tee_spec("alabasta")
+    for deco in sp.decorations: monkeypatch.setattr(deco, "placement_proposed", lambda: False)
+    assert all(el["proposed"] is False for el in SE.export_spec(sp)["elements"])
+
+
+def test_hang_tag_listed_twice_gives_one_record():
+    """hang_tag both under labels: and at the top level -> one hangtag record (the labels: entry wins)"""
+    sp = tee_spec("alabasta"); sp.tree["labels"]["hang_tag"] = {"item": "Hang tag", "artwork": None}
+    tags = [l for l in SE.export_spec(sp)["labels"] if l["type"] == "hangtag"]
+    assert len(tags) == 1 and tags[0]["key"] == "hang_tag"
