@@ -3,12 +3,19 @@ duck, so the pack's care row resolves to the Haki standard 100 % cotton care lab
 "[proposed — confirm fibre: 100 % cotton]" (fibre_confirmed=False), exactly like the six jackets. Not MISSING, not green.
 The factory copy (rfq.py) keeps asking for the fibre % but no longer says the care label is held / MISSING.
 Red on origin/main (SHELL_MAT had no fibre % -> MISSING), green on koi-care-proposed. Skill prove-the-guard."""
-import ast, os, sys
+import ast, os, shutil, sys
+import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KOI = os.path.join(ROOT, "projects", "koi-blossom-hoodie")
 sys.path.insert(0, os.path.join(ROOT, "engine"))
 import labelsheet as LS
+
+# labels.render rasterises the label PDFs with pdftoppm (poppler-utils). A box without it (hakibox, 2026-12) used to
+# show 12 red tests that said nothing about the code; they SKIP there now. CI installs poppler-utils
+# (.github/workflows/tests.yml) and sets CI=true, so on CI a missing pdftoppm still FAILS instead of skipping silently.
+needs_pdftoppm = pytest.mark.skipif(shutil.which("pdftoppm") is None and not os.environ.get("CI"),
+                                    reason="pdftoppm (poppler-utils) not installed: labels.render cannot rasterise the label PDFs here; CI runs these")
 
 
 def koi_shell():
@@ -30,6 +37,7 @@ def test_koi_care_row_is_proposed_100_cotton():
     assert LS.MISSING not in bom and "100 % cotton" in bom and LS.unconfirmed("100 % cotton") in bom
 
 
+@needs_pdftoppm
 def test_koi_labels_page_is_amber_not_missing_not_green(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     shell = koi_shell()

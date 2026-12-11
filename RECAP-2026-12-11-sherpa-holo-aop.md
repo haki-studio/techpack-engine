@@ -51,3 +51,10 @@ mockup pick. Built `projects/sherpa-holo-aop` + `run_pick.sh <mockup>`: one comm
   against. A test covers both modes and was proven red on the old name.
 - Nit: the artwork-only test now compares every opaque pixel with a re-render of the print (red on a grey bleed line,
   which the old min > 15 check missed).
+
+## Third follow-up (after #82 merged, ac2a35b) — branch sherpa-aop-p1-test-pdftoppm-skip
+- New test: pack.p_p1()'s printed print/ lines must equal print_files.listed_files() exactly, in both modes. It fails
+  when the list is hard-coded again; the zip check alone missed that mutant (11 passed with it).
+- Main's 12 red label tests (finding techpack-engine:main:labelsheet-tests-red) fail ONLY because pdftoppm is
+  missing on hakibox: with a stub pdftoppm on PATH all 33 pass. They now skip with a reason when pdftoppm is absent,
+  except when CI=true (CI installs poppler-utils), where they still fail. No system package was installed.
