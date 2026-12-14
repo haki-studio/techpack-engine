@@ -117,7 +117,8 @@ class FakePLM:
             json.dump({"rows": self.rows, "files": self.files, "uploads": self.uploads, "tokens": self.tokens}, f, indent=1)
         os.replace(tmp, self.state_path)
 
-    def seed(self, product_name: str, mode: str = "new", notes: str = "", product_id: str | None = None) -> dict:
+    def seed(self, product_name: str, mode: str = "new", notes: str = "", product_id: str | None = None,
+             steering_export: dict | None = None, steering_export_error: str | None = None) -> dict:
         """What a press of "Make tech pack" writes (app/techpacks/request-actions.ts, insert branch)."""
         with self.lock:
             pid = product_id or str(uuid.uuid4())
@@ -132,6 +133,11 @@ class FakePLM:
                 "revision": None, "open_questions": None, "blocked": None, "cost_usd": None,
                 "summary_file_id": None, "reference_file_id": None,
             }
+            # a product sent from the Steering Studio: the claim response carries its export (or why it could not)
+            if steering_export is not None:
+                row["steering_export"] = steering_export
+            if steering_export_error is not None:
+                row["steering_export_error"] = steering_export_error
             self.rows.append(row)
             self._save()
             return dict(row)
@@ -242,7 +248,8 @@ class FakePLM:
                 return 200, {"ok": True, "job": None}
             return 200, {"ok": True, "job": {
                 "id": r["id"], "engine_slug": r["engine_slug"], "mode": r["request_mode"], "inputs": r["request_inputs"] or {},
-                "attempt": r["attempts"], "product": {"id": r["product_id"], "name": r["product_name"]} if r["product_id"] else None}}
+                "attempt": r["attempts"], "product": {"id": r["product_id"], "name": r["product_name"]} if r["product_id"] else None,
+                **{k: r[k] for k in ("steering_export", "steering_export_error") if k in r}}}
         r = self.row(b["id"])
         if not r:
             return 404, {"ok": False, "error": "unknown request"}
