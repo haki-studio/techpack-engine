@@ -1,0 +1,9 @@
+{
+ "_source": "founder pick 2026-12-11 (founder-chatgpt-reference.png): all trims black; collar lining read off the reference (median of the collar inside, px 560-700 x 40-110)",
+ "word": "black",
+ "collar_outer": {"name": "black nylon taslan", "rgb": [30, 30, 31]},
+ "collar_inner": {"name": "charcoal (near-black) plain sherpa", "rgb": [29, 28, 30]},
+ "binding": {"name": "black nylon taslan", "rgb": [24, 24, 25]},
+ "zip": {"name": "black", "rgb": [20, 20, 20]},
+ "pull": {"name": "black", "rgb": [45, 45, 47]}
+}

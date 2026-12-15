@@ -1,0 +1,12 @@
+# 08:17 UTC (03:17 ET): an odd minute so it does not pile onto the :00/:05 cron jobs.
+[Unit]
+Description=Tech-pack engine: nightly test pack
+
+[Timer]
+OnCalendar=*-*-* 08:17:00 UTC
+Persistent=true
+RandomizedDelaySec=60s
+Unit=techpack-plm-nightly.service
+
+[Install]
+WantedBy=timers.target

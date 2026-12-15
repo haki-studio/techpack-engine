@@ -1,0 +1,14 @@
+# Nightly timing test for GOAL-10-minute-pack: queue ONE flagged test pack (plm#3134 'request' action, no person).
+# The normal techpack-plm.timer tick claims and builds it within ~5 min; read the result with `plm_jobs.py timings`.
+# NOT installed by the PR. Install: cp systemd/techpack-plm-nightly.{service,timer} ~/.config/systemd/user/ ; daemon-reload ;
+#   systemctl --user enable --now techpack-plm-nightly.timer
+# Needs ~/.config/haki/techpack-test.env with TECHPACK_TEST_PRODUCT_ID=<PLM product uuid of the reference product> (no secret in it).
+[Unit]
+Description=Tech-pack engine: queue one nightly TEST pack and record minutes per stage
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/techpack-engine
+EnvironmentFile=%h/.config/haki/techpack-test.env
+ExecStart=/usr/bin/python3 %h/techpack-engine/scripts/plm_jobs.py request
+Nice=10
