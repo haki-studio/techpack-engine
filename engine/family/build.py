@@ -95,6 +95,9 @@ def build(variant_path, out_root=None, png=True, family_dir=None, fam_override=N
     if val(spec.tree.get("family")) == "thermal":          # its own Spec: the F1 labels for the thermal-only keys
         spec = thermal_spec(fdir, variant_path, fam_override=fam_override)
     revs = rev_gate(spec)                                # rev log must agree with the chart before any page is drawn
+    import spec_export                                   # out/<slug>/spec_export.json: elements, panels, labels as data (engine/spec_export.py)
+    export = spec_export.export_spec(spec)               # computed BEFORE anything is written: an export error must not leave a
+                                                         # fresh PDF next to the previous run's json (#84 review)
     out = os.path.join(out_root or os.path.join(fdir, "out"), spec.slug)
     os.makedirs(os.path.join(out, "pages"), exist_ok=True)
     from . import tee_pages as _TP
@@ -132,8 +135,7 @@ def build(variant_path, out_root=None, png=True, family_dir=None, fam_override=N
     with open(raw, "wb") as fh: w.write(fh)
     shrink(raw, final); os.remove(raw)
     res = dict(spec=spec, pdf=final, pages=listing, out=out, rev_gate=revs, supplier=(sg_rows, sg_flags))
-    import spec_export                                   # out/<slug>/spec_export.json: elements, panels, labels as data (engine/spec_export.py)
-    res["spec_export"] = spec_export.write(spec_export.export_spec(spec), out)
+    res["spec_export"] = spec_export.write(export, out)
     if tdi:
         sheet = td_sheet_svgs; res["td_trace"] = td_trace
         res["td_sheet"] = write_pdf(sheet, os.path.join(out, f"{spec.slug}_td_comment_sheet_Rev{tdi.rev}.pdf"))
